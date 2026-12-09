@@ -76,7 +76,7 @@ Expose it beyond the home network only through something like Tailscale or Cloud
 
 ## Develop
 
-Needs Node 22.17 or later (Node 24 LTS recommended).
+Needs Node 22.17 or later (Node 24 LTS recommended). Install from the repository root first: the app imports the rules package through the npm workspace, so running app commands before this gives `ERR_MODULE_NOT_FOUND` for `@fhp/rules`.
 
 ```
 npm ci --ignore-scripts
@@ -84,11 +84,20 @@ npm test
 npm run dev
 ```
 
-To explore with invented example data:
+To explore with invented example data, run these from the `app` folder. Set `DATABASE_PATH` in a way that suits your shell, then seed and start:
+
+| Shell | Set the database path |
+| --- | --- |
+| bash or zsh | `export DATABASE_PATH=data/demo.db` |
+| Windows cmd | `set DATABASE_PATH=data/demo.db` |
+| PowerShell | `$env:DATABASE_PATH="data/demo.db"` |
 
 ```
-cd app && DATABASE_PATH=data/demo.db npm run seed:demo && DATABASE_PATH=data/demo.db npm run dev
+npm run seed:demo
+npm run dev
 ```
+
+The setting lasts for that terminal window only. Without it the app uses `data/planner.db`.
 
 Layout:
 
