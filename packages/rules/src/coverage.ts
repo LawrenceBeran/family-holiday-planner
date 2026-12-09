@@ -1,0 +1,166 @@
+import { eachDay, isWeekend, type ISODate } from './dates.ts';
+import { bookedHalves, isActive } from './bookings.ts';
+import { bankHolidayOn, workdayInfo } from './employment.ts';
+import { halvesOf, partOn } from './pattern.ts';
+import type { BankHoliday, Booking, Child, CoverAssignment, Division, Employment, Enrolment, FamilyEvent, Half, School } from './types.ts';
+
+export type CoverStatus = 'covered' | 'partial' | 'gap';
+
+export interface AdultInput {
+  personId: string;
+  name: string;
+  employments: Employment[];
+}
+
+export interface CoverageInput {
+  start: ISODate;
+  end: ISODate;
+  children: Child[];
+  schools: School[];
+  enrolments: Enrolment[];
+  adults: AdultInput[];
+  bookings: Booking[];
+  /** Bank holidays by GOV.UK division. */
+  bankHolidays: Partial<Record<Division, BankHoliday[]>>;
+  /** Division that decides when schools close for bank holidays. */
+  householdDivision: Division;
+  events: FamilyEvent[];
+  cover: CoverAssignment[];
+}
+
+export function enrolmentOn(enrolments: readonly Enrolment[], childId: string, date: ISODate): Enrolment | null {
+  return enrolments.find((e) => e.childId === childId && e.from <= date && (!e.to || date <= e.to)) ?? null;
+}
+
+export interface SchoolDay {
+  enrolled: boolean;
+  /** Halves the child is in school. */
+  inSchool: Half[];
+  /** Halves the child is not in school on a weekday, with a reason for each. */
+  closed: { half: Half; reason: string }[];
+}
+
+/** Whether a child is in school on a date, half by half. Weekends are never school days. */
+export function schoolDay(input: Pick<CoverageInput, 'schools' | 'enrolments' | 'bankHolidays' | 'householdDivision'>, childId: string, date: ISODate): SchoolDay {
+  const enr = enrolmentOn(input.enrolments, childId, date);
+  if (!enr || isWeekend(date)) return { enrolled: !!enr, inSchool: [], closed: [] };
+  const reasons = new Map<Half, string>();
+  const bh = bankHolidayOn(input.bankHolidays[input.householdDivision] ?? [], date);
+  if (bh) for (const h of ['am', 'pm'] as Half[]) reasons.set(h, bh.title);
+  const school = input.schools.find((s) => s.id === enr.schoolId);
+  for (const c of school?.closures ?? []) {
+    if (date < c.start || date > c.end) continue;
+    for (const h of halvesOf(c.part ?? 'full')) if (!reasons.has(h)) reasons.set(h, c.title);
+  }
+  const attends = halvesOf(partOn(enr.attendance, date));
+  for (const h of ['am', 'pm'] as Half[]) if (!attends.includes(h) && !reasons.has(h)) reasons.set(h, 'Not a school day');
+  const closed = [...reasons.entries()].map(([half, reason]) => ({ half, reason }));
+  return { enrolled: true, inSchool: (['am', 'pm'] as Half[]).filter((h) => !reasons.has(h)), closed };
+}
+
+/** Halves an adult is free to look after children on a date. */
+export function adultFreeHalves(adult: AdultInput, input: Pick<CoverageInput, 'bookings' | 'bankHolidays' | 'events'>, date: ISODate): Half[] {
+  const working = new Set<Half>();
+  for (const emp of adult.employments) {
+    const info = workdayInfo(emp, input.bankHolidays[emp.bankHolidayDivision] ?? [], date);
+    for (const h of info.open) working.add(h);
+  }
+  for (const b of input.bookings) {
+    if (b.personId !== adult.personId || !isActive(b)) continue;
+    for (const h of bookedHalves(b, date)) working.delete(h);
+  }
+  const busy = input.events.some((e) => e.blocksCover && e.personIds.includes(adult.personId) && e.start <= date && date <= e.end);
+  if (busy) return [];
+  return (['am', 'pm'] as Half[]).filter((h) => !working.has(h));
+}
+
+export interface HalfCover {
+  half: Half;
+  reason: string;
+  parents: string[];
+  external: string[];
+}
+
+export interface ChildDayCover {
+  childId: string;
+  childName: string;
+  away: boolean;
+  halves: HalfCover[];
+  status: CoverStatus;
+}
+
+export interface CoverDay {
+  date: ISODate;
+  children: ChildDayCover[];
+  status: CoverStatus;
+  /** True when any half relies on external cover. */
+  usesExternal: boolean;
+}
+
+function combine(statuses: CoverStatus[]): CoverStatus {
+  if (statuses.every((s) => s === 'covered')) return 'covered';
+  if (statuses.every((s) => s === 'gap')) return 'gap';
+  return 'partial';
+}
+
+/**
+ * Every weekday on which at least one child is out of school, with who is
+ * home for each half day. A half is covered when an adult is not working
+ * (leave, non-working day, bank holiday, company day) and not at an event that
+ * blocks cover, or when external cover is booked. A child away on a trip
+ * needs no cover.
+ */
+export function coverage(input: CoverageInput): CoverDay[] {
+  const days: CoverDay[] = [];
+  for (const date of eachDay(input.start, input.end)) {
+    if (isWeekend(date)) continue;
+    const freeByAdult = input.adults.map((a) => ({ name: a.name, free: adultFreeHalves(a, input, date) }));
+    const children: ChildDayCover[] = [];
+    for (const child of input.children) {
+      const sd = schoolDay(input, child.id, date);
+      if (!sd.closed.length) continue;
+      const away = input.events.some((e) => e.childAway && e.personIds.includes(child.id) && e.start <= date && date <= e.end);
+      const halves: HalfCover[] = sd.closed.map(({ half, reason }) => ({
+        half,
+        reason,
+        parents: away ? [] : freeByAdult.filter((a) => a.free.includes(half)).map((a) => a.name),
+        external: away
+          ? []
+          : input.cover
+              .filter((c) => c.start <= date && date <= c.end && halvesOf(c.part).includes(half) && (c.childIds.length === 0 || c.childIds.includes(child.id)))
+              .map((c) => c.name)
+      }));
+      const status: CoverStatus = away
+        ? 'covered'
+        : combine(halves.map((h) => (h.parents.length || h.external.length ? 'covered' : 'gap')));
+      children.push({ childId: child.id, childName: child.name, away, halves, status });
+    }
+    if (!children.length) continue;
+    days.push({
+      date,
+      children,
+      status: combine(children.map((c) => c.status)),
+      usesExternal: children.some((c) => c.halves.some((h) => !h.parents.length && h.external.length))
+    });
+  }
+  return days;
+}
+
+/** Consecutive gap or partial days grouped into ranges, for a "gaps to fill" list. */
+export function gapRanges(days: readonly CoverDay[]): { start: ISODate; end: ISODate; status: CoverStatus; days: number }[] {
+  const out: { start: ISODate; end: ISODate; status: CoverStatus; days: number }[] = [];
+  for (const d of days) {
+    if (d.status === 'covered') continue;
+    const last = out[out.length - 1];
+    if (last && last.status === d.status && isNextWeekday(last.end, d.date)) {
+      last.end = d.date;
+      last.days++;
+    } else out.push({ start: d.date, end: d.date, status: d.status, days: 1 });
+  }
+  return out;
+}
+
+function isNextWeekday(a: ISODate, b: ISODate): boolean {
+  const days = eachDay(a, b).slice(1, -1);
+  return a < b && days.every(isWeekend);
+}
