@@ -102,6 +102,15 @@ describe('coverage', () => {
     expect(statusByDate(days)['2027-06-02']).toBe('partial'); // Alex still has an INSET day with nobody home
   });
 
+  it('counts an adult on the same trip as the child as cover', () => {
+    const days = coverage(
+      input({ events: [{ id: 'f', title: 'Cornwall', kind: 'family-trip', start: '2027-06-01', end: '2027-06-01', personIds: ['a1', 'c1'], blocksCover: false, childAway: false }] })
+    );
+    const tue = days.find((d) => d.date === '2027-06-01')!;
+    expect(tue.status).toBe('covered');
+    expect(tue.children[0]!.halves[0]!.parents).toEqual(['Pat']);
+  });
+
   it('drops an adult at an event that blocks cover', () => {
     const days = coverage(
       input({ events: [{ id: 'e', title: 'Work trip', kind: 'other', start: '2027-06-03', end: '2027-06-03', personIds: ['a2'], blocksCover: true, childAway: false }] })

@@ -107,8 +107,8 @@ function combine(statuses: CoverStatus[]): CoverStatus {
  * Every weekday on which at least one child is out of school, with who is
  * home for each half day. A half is covered when an adult is not working
  * (leave, non-working day, bank holiday, company day) and not at an event that
- * blocks cover, or when external cover is booked. A child away on a trip
- * needs no cover.
+ * blocks cover, when an adult is at the same event as the child, or when
+ * external cover is booked. A child away on a trip needs no cover.
  */
 export function coverage(input: CoverageInput): CoverDay[] {
   const days: CoverDay[] = [];
@@ -119,11 +119,14 @@ export function coverage(input: CoverageInput): CoverDay[] {
     for (const child of input.children) {
       const sd = schoolDay(input, child.id, date);
       if (!sd.closed.length) continue;
-      const away = input.events.some((e) => e.childAway && e.personIds.includes(child.id) && e.start <= date && date <= e.end);
+      const todays = input.events.filter((e) => e.personIds.includes(child.id) && e.start <= date && date <= e.end);
+      const away = todays.some((e) => e.childAway);
+      // An adult on the same trip or event as the child is looking after them.
+      const withChild = input.adults.filter((a) => todays.some((e) => e.personIds.includes(a.personId))).map((a) => a.name);
       const halves: HalfCover[] = sd.closed.map(({ half, reason }) => ({
         half,
         reason,
-        parents: away ? [] : freeByAdult.filter((a) => a.free.includes(half)).map((a) => a.name),
+        parents: away ? [] : [...new Set([...freeByAdult.filter((a) => a.free.includes(half)).map((a) => a.name), ...withChild])],
         external: away
           ? []
           : input.cover
