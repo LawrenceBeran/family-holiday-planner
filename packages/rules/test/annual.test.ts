@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   annualSummary,
   bookingTotalDays,
+  carryOverOffer,
   carryOverExpiryDate,
   entitlementForYear,
   leaveYearStarting,
@@ -232,3 +233,35 @@ describe('carry-over', () => {
     expect(suggestedCarryOver(-1, 5)).toBe(0);
   });
 });
+
+describe('carry-over offer', () => {
+  // 25 days in 2026, 18.5 booked, so 6.5 left; the cap is 5, to be used by 31 March.
+  const bookings = [
+    booking('2026-08-03', '2026-08-14'),
+    booking('2026-10-05', '2026-10-09'),
+    booking('2026-11-02', '2026-11-04'),
+    booking('2026-11-05', '2026-11-05', { endHalf: 'am' })
+  ];
+  const base = { employment: employment(), bookings, adjustments: [] as Adjustment[], bankHolidays: EW };
+
+  it('offers last year\'s unused days, suggesting up to the cap', () => {
+    const o = carryOverOffer({ ...base, today: '2027-01-10' })!;
+    expect([o.fromYear.start, o.intoYear.start, o.remaining, o.suggested, o.expiry]).toEqual(['2026-01-01', '2027-01-01', 6.5, 5, '2027-03-31']);
+  });
+
+  it('suggests everything left when it is under the cap', () => {
+    const o = carryOverOffer({ ...base, bookings: [...bookings, booking('2026-12-14', '2026-12-15')], today: '2027-01-10' })!;
+    expect([o.remaining, o.suggested]).toEqual([4.5, 4.5]);
+  });
+
+  it('stops offering once carried days are recorded, after expiry, or with nothing left', () => {
+    expect(carryOverOffer({ ...base, adjustments: [carried(5, '2027-03-31')], today: '2027-01-10' })).toBeNull();
+    expect(carryOverOffer({ ...base, today: '2027-04-01' })).toBeNull();
+    expect(carryOverOffer({ ...base, bookings: [...bookings, booking('2026-12-07', '2026-12-15')], today: '2027-01-10' })).toBeNull();
+  });
+
+  it('makes no offer to someone who started this leave year', () => {
+    expect(carryOverOffer({ ...base, employment: employment({ startDate: '2027-01-04' }), today: '2027-01-10' })).toBeNull();
+  });
+});
+

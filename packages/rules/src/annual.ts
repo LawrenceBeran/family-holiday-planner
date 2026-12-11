@@ -1,6 +1,6 @@
 import { addDays, addMonths, diffDays, eachDay, intersectRange, monthDayInYear, yearOf, type ISODate } from './dates.ts';
 import { bookingDays, isActive } from './bookings.ts';
-import { serviceAnniversary, termSpans, workdayInfo, type DateRange } from './employment.ts';
+import { isEmployedOn, leaveYearContaining, serviceAnniversary, termSpans, workdayInfo, type DateRange } from './employment.ts';
 import type { Adjustment, BankHoliday, Booking, BookingStatus, Employment } from './types.ts';
 
 /** Rounds up to the next half day. Employers may round up, never down (GOV.UK). */
@@ -226,4 +226,39 @@ export function annualSummary(input: AnnualSummaryInput): AnnualSummary {
     remaining,
     deductions
   };
+}
+
+export interface CarryOverOffer {
+  personId: string;
+  employmentId: string;
+  /** The leave year that ended with days left. */
+  fromYear: DateRange;
+  /** The leave year now running, which the days would carry into. */
+  intoYear: DateRange;
+  remaining: number;
+  cap: number;
+  /** Suggested days: the unused balance up to the cap, in half days. */
+  suggested: number;
+  expiry: ISODate;
+}
+
+/**
+ * Whether to offer carrying last leave year's unused days into the current
+ * one: the person was employed through the end of last year, has days left
+ * from it, has no carried days recorded for this year yet, and the carry-over
+ * would not already have expired. Days above the cap are allowed if the
+ * person chooses (some employers agree more), up to what is left.
+ */
+export function carryOverOffer(input: Omit<AnnualSummaryInput, 'year'>): CarryOverOffer | null {
+  const { employment: emp, today } = input;
+  const intoYear = leaveYearContaining(emp.leaveYearStart, today);
+  const fromYear = leaveYearContaining(emp.leaveYearStart, addDays(intoYear.start, -1));
+  if (!isEmployedOn(emp, fromYear.end) || !isEmployedOn(emp, intoYear.start)) return null;
+  if (input.adjustments.some((a) => a.personId === emp.personId && a.kind === 'carried' && a.leaveYearStart === intoYear.start)) return null;
+  const expiry = carryOverExpiryDate(emp, intoYear);
+  if (today > expiry) return null;
+  const remaining = annualSummary({ ...input, year: fromYear }).remaining;
+  if (remaining <= 0) return null;
+  const suggested = Math.floor(suggestedCarryOver(remaining, emp.carryOverCap) * 2) / 2;
+  return { personId: emp.personId, employmentId: emp.id, fromYear, intoYear, remaining, cap: emp.carryOverCap, suggested, expiry };
 }

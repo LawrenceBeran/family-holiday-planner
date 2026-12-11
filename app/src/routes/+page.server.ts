@@ -1,7 +1,20 @@
-import { addDays, addMonths } from '@fhp/rules';
-import type { PageServerLoad } from './$types';
-import { loadHousehold } from '#lib/server/repo.ts';
-import { adultPositions, allWarnings, coverDays, gapRanges, todayUK } from '#lib/server/calc.ts';
+import { addDays, addMonths, carryOverOffer, type CarryOverOffer } from '@fhp/rules';
+import type { Actions, PageServerLoad } from './$types';
+import { getSetting, loadHousehold, saveAdjustment, setSetting, type Household } from '#lib/server/repo.ts';
+import { adultPositions, allWarnings, coverDays, employmentFor, gapRanges, todayUK } from '#lib/server/calc.ts';
+import { FormError, handle, num, text } from '#lib/server/forms.ts';
+
+const dismissKey = (o: Pick<CarryOverOffer, 'personId' | 'intoYear'>) => `carry_dismissed:${o.personId}:${o.intoYear.start}`;
+
+/** Carry-over offers for adults whose new leave year has started with days left from the last one. */
+function carryOffers(h: Household, today: string): (CarryOverOffer & { name: string })[] {
+	return h.adults.flatMap((a) => {
+		const emp = employmentFor(h, a.id, today);
+		if (!emp) return [];
+		const o = carryOverOffer({ employment: emp, bookings: h.bookings, adjustments: h.adjustments, bankHolidays: h.bankHolidays[emp.bankHolidayDivision], today });
+		return o && !getSetting(dismissKey(o)) ? [{ ...o, name: a.name }] : [];
+	});
+}
 
 export const load: PageServerLoad = ({ url }) => {
 	const h = loadHousehold();
@@ -20,6 +33,7 @@ export const load: PageServerLoad = ({ url }) => {
 			summary: p.summary ? { ...p.summary, deductions: undefined } : null
 		})),
 		warnings: allWarnings(h, positions, today),
+		carryOffers: carryOffers(h, today),
 		gaps: gapRanges(days).slice(0, 12),
 		coverTotals: {
 			days: days.length,
@@ -31,4 +45,32 @@ export const load: PageServerLoad = ({ url }) => {
 			.filter((b) => b.end >= today && b.start <= addDays(today, 90) && b.status !== 'cancelled')
 			.map((b) => ({ ...b, personName: names[b.personId] ?? '', childName: b.childId ? names[b.childId] : null }))
 	};
+};
+
+export const actions: Actions = {
+	carryOver: ({ request }) =>
+		handle('carry', async () => {
+			const fd = await request.formData();
+			const personId = text(fd, 'personId', { required: true });
+			const offer = carryOffers(loadHousehold(), todayUK()).find((o) => o.personId === personId);
+			if (!offer) throw new FormError('There is nothing to carry over now.');
+			const days = num(fd, 'days', { min: 0.5, max: offer.remaining, step: 0.5 });
+			saveAdjustment({
+				personId,
+				leaveYearStart: offer.intoYear.start,
+				kind: 'carried',
+				days,
+				expiry: offer.expiry,
+				note: `Carried from the leave year ending ${offer.fromYear.end}${days > offer.cap ? `, above the usual cap of ${offer.cap}` : ''}`
+			});
+			return { form: 'carry', message: `Carried ${days} days into ${offer.name}'s new leave year.` };
+		}),
+	dismissCarry: ({ request }) =>
+		handle('carry', async () => {
+			const fd = await request.formData();
+			const personId = text(fd, 'personId', { required: true });
+			const offer = carryOffers(loadHousehold(), todayUK()).find((o) => o.personId === personId);
+			if (offer) setSetting(dismissKey(offer), '1');
+			return { form: 'carry', message: 'Dismissed. You can still add carried days on the adult\'s Setup page.' };
+		})
 };
