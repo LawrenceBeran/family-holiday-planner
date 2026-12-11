@@ -9,6 +9,18 @@
 	let show = $state({ closures: true, leave: true, events: true, cover: true, parttime: false, changes: true });
 	let hidden = $state<Record<string, boolean>>({});
 
+	// Layout: one column per day of the month, or columns lined up by weekday (37 wide). Remembered in this browser.
+	let align = $state<'date' | 'weekday'>('date');
+	$effect(() => {
+		const saved = localStorage.getItem('planner-align');
+		if (saved === 'weekday' || saved === 'date') align = saved;
+	});
+	function setAlign(a: 'date' | 'weekday') {
+		align = a;
+		localStorage.setItem('planner-align', a);
+	}
+	const cols = $derived(align === 'weekday' ? 37 : 31);
+
 	const names = $derived(Object.fromEntries([...data.adults, ...data.children].map((p) => [p.id, p.name])));
 	const colours = $derived(Object.fromEntries([...data.adults, ...data.children].map((p) => [p.id, p.colour])));
 
@@ -80,11 +92,23 @@
 
 <p class="small muted">Drag across days to book leave or add cover for them.</p>
 
-<div class="grid" role="grid" aria-label={`Year planner ${data.year}`}>
+<div class="row align">
+	<span class="small muted">Layout:</span>
+	<button type="button" class="link" class:on={align === 'date'} aria-pressed={align === 'date'} onclick={() => setAlign('date')}>Align by date</button>
+	<button type="button" class="link" class:on={align === 'weekday'} aria-pressed={align === 'weekday'} onclick={() => setAlign('weekday')}>Align by weekday</button>
+</div>
+
+<div class="grid" role="grid" aria-label={`Year planner ${data.year}`} style:grid-template-columns={`2.6rem repeat(${cols}, minmax(${align === 'weekday' ? '1.6rem' : '1.9rem'}, 1fr))`}>
 	<div class="mlabel"></div>
-	{#each Array.from({ length: 31 }, (_, i) => i + 1) as n (n)}<div class="dnum">{n}</div>{/each}
+	{#if align === 'weekday'}
+		{#each Array.from({ length: 37 }, (_, i) => i) as n (n)}<div class="dnum" class:wkend={n % 7 >= 5}>{DOW[n % 7]}</div>{/each}
+	{:else}
+		{#each Array.from({ length: 31 }, (_, i) => i + 1) as n (n)}<div class="dnum">{n}</div>{/each}
+	{/if}
 	{#each data.months as m (m.month)}
+		{@const lead = align === 'weekday' ? (m.days[0]?.dow ?? 0) : 0}
 		<div class="mlabel">{monthName(m.month).slice(0, 3)}</div>
+		{#each Array.from({ length: lead }) as _, i (i)}<div class="cell blank"></div>{/each}
 		{#each m.days as d (d.date)}
 			<div
 				class="cell"
@@ -100,7 +124,7 @@
 				onmousedown={(e) => down(d.date, e)}
 				onmouseenter={() => enter(d.date)}
 			>
-				<span class="dow">{DOW[d.dow]}</span>
+				<span class="dow">{align === 'weekday' ? Number(d.date.slice(8)) : DOW[d.dow]}</span>
 				{#if show.changes}
 					{#each d.changes.filter((c) => !hidden[c.personId]) as c, i (i)}
 						<span class="chg" style:color={colours[c.personId]} style:right={`${14 + i * 9}px`}>{c.place === 'home' ? 'H' : 'W'}</span>
@@ -126,7 +150,7 @@
 				</div>
 			</div>
 		{/each}
-		{#each Array.from({ length: 31 - m.days.length }) as _, i (i)}<div class="cell blank"></div>{/each}
+		{#each Array.from({ length: cols - lead - m.days.length }) as _, i (i)}<div class="cell blank"></div>{/each}
 	{/each}
 </div>
 
@@ -179,6 +203,9 @@
 	.cell.today { outline: 2px solid var(--ink); }
 	.cell.sel { outline: 2px solid var(--accent); background: #d7eceb; }
 	.dow { position: absolute; top: 1px; left: 3px; font-size: 0.62rem; color: var(--muted); }
+	.align { gap: 0.6rem; margin: 0 0 0.4rem; }
+	.align .on { font-weight: 700; text-decoration: none; color: var(--ink); }
+	.dnum.wkend { color: var(--muted); }
 	.chg { position: absolute; top: -1px; font-size: 0.6rem; font-weight: 700; }
 	.ev { position: absolute; top: -1px; right: 3px; font-size: 0.7rem; color: #555; }
 	.layers { position: absolute; left: 2px; right: 2px; bottom: 2px; top: 0.9rem; display: flex; flex-direction: column; gap: 1px; justify-content: flex-end; }

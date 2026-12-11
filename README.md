@@ -13,7 +13,7 @@ Design spec: https://claude.ai/artifact/M9fi5yiejyCAZMBpKSzzwG
 | Screen | What it shows |
 | --- | --- |
 | Dashboard | Each adult's leave year: allowance, carried forward, bought, bank holiday and company day deductions, taken, booked ahead and left to plan. Parental leave weeks per child. Cover gaps for the next 6 months and every rule warning. |
-| Year planner | One row per month, days across, like the family spreadsheet. Colour layers per person for school closures, leave (faded when only planned, hatched for parental leave), events and cover gaps, each toggled on and off. Drag across days to book leave. |
+| Year planner | One row per month, days across, like the family spreadsheet, or lined up by weekday (37 columns, choice remembered in the browser). Colour layers per person for school closures, leave (faded when only planned, hatched for parental leave), events and cover gaps, each toggled on and off. Drag across days to book leave. |
 | School cover | Every weekday a child is out of school, half day by half day, with who is home. An adult working from home counts as cover and shows as "Name (home)"; a household setting turns that off. Add cover from a saved list (grandparents, clubs) or free text. |
 | Leave | All bookings with the days or weeks each uses, and booking checks. |
 | Events | Trips, clubs and exams. A child away on a trip needs no cover; an adult on the same trip covers them; an adult at a "no cover" event cannot. Family trips in term time are flagged with the penalty notice rules. |
