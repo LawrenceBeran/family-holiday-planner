@@ -24,13 +24,18 @@ export const actions: Actions = {
 			const fd = await request.formData();
 			const dob = date(fd, 'dateOfBirth');
 			if (dob > todayUK()) throw new FormError('A date of birth cannot be in the future.');
+			const noCoverFrom = bool(fd, 'noCover') ? optDate(fd, 'noCoverFrom') ?? todayUK() : null;
+			const canCoverFrom = bool(fd, 'canCover') ? optDate(fd, 'canCoverFrom') ?? todayUK() : null;
+			if ((noCoverFrom && noCoverFrom < dob) || (canCoverFrom && canCoverFrom < dob)) throw new FormError('A cover date is before the date of birth.');
 			savePerson({
 				id: params.id,
 				role: 'child',
 				name: text(fd, 'name', { required: true, max: 60 }),
 				dateOfBirth: dob,
 				disabilityAward: bool(fd, 'disabilityAward'),
-				colour: text(fd, 'colour') || undefined
+				colour: text(fd, 'colour') || undefined,
+				noCoverFrom,
+				canCoverFrom
 			});
 			return { form: 'child', message: 'Saved.' };
 		}),

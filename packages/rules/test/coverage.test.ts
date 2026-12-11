@@ -131,6 +131,26 @@ describe('coverage', () => {
     expect(days).toEqual([]);
   });
 
+  it('counts an older sibling at home as cover, from the date they can give it', () => {
+    const alex = { ...child({ id: 'c2', name: 'Alex' }), canCoverFrom: '2027-01-01', noCoverFrom: '2027-01-01' };
+    const days = coverage(input({ children: [child({ id: 'c1', name: 'Sam' }), alex] }));
+    const sam = (date: string) => days.find((d) => d.date === date)!.children.find((c) => c.childId === 'c1')!;
+    expect(sam('2027-06-02').status).toBe('covered'); // Alex is off for an INSET day
+    expect(sam('2027-06-02').halves[0]!.parents).toEqual(['Alex']);
+    expect(sam('2027-06-01').status).toBe('gap'); // Alex is in school
+    // Alex needs no cover himself.
+    expect(days.some((d) => d.children.some((c) => c.childId === 'c2'))).toBe(false);
+    // Before the date, Alex gives no cover.
+    const earlier = coverage(input({ children: [child({ id: 'c1', name: 'Sam' }), { ...alex, canCoverFrom: '2027-07-01' }] }));
+    expect(earlier.find((d) => d.date === '2027-06-02')!.children.find((c) => c.childId === 'c1')!.status).toBe('gap');
+  });
+
+  it('stops needing cover for a child from the date they can be home alone', () => {
+    const sam = { ...child({ id: 'c1', name: 'Sam' }), noCoverFrom: '2027-06-02' };
+    const days = coverage(input({ children: [sam] }));
+    expect(days.map((d) => d.date)).toEqual(['2027-05-31', '2027-06-01']);
+  });
+
   it('groups gaps into ranges across weekends', () => {
     const s: School = { id: 's1', name: 'x', closures: [{ start: '2027-07-23', end: '2027-07-27', kind: 'holiday', title: 'Summer' }] };
     const days = coverage(input({ start: '2027-07-23', end: '2027-07-27', schools: [s], enrolments: [enrol('c1', 's1')], adults: [input().adults[0]!] }));

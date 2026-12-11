@@ -74,6 +74,13 @@ export function adultFreeHalves(adult: AdultInput, input: Pick<CoverageInput, 'b
   return (['am', 'pm'] as Half[]).filter((h) => !working.has(h));
 }
 
+/** Halves of a weekday a child is at home: not in school and not away or at an event. */
+export function childHomeHalves(input: Pick<CoverageInput, 'schools' | 'enrolments' | 'bankHolidays' | 'householdDivision' | 'events'>, childId: string, date: ISODate): Half[] {
+  if (input.events.some((e) => e.personIds.includes(childId) && e.start <= date && date <= e.end)) return [];
+  const sd = schoolDay(input, childId, date);
+  return sd.enrolled ? sd.closed.map((c) => c.half) : ['am', 'pm'];
+}
+
 export interface HalfCover {
   half: Half;
   reason: string;
@@ -108,15 +115,22 @@ function combine(statuses: CoverStatus[]): CoverStatus {
  * home for each half day. A half is covered when an adult is not working
  * (leave, non-working day, bank holiday, company day) and not at an event that
  * blocks cover, when an adult is at the same event as the child, or when
- * external cover is booked. A child away on a trip needs no cover.
+ * external cover is booked, or when a brother or sister who can give cover
+ * (canCoverFrom) is at home. A child away on a trip needs no cover, nor does
+ * one who can be at home alone (noCoverFrom).
  */
 export function coverage(input: CoverageInput): CoverDay[] {
   const days: CoverDay[] = [];
   for (const date of eachDay(input.start, input.end)) {
     if (isWeekend(date)) continue;
     const freeByAdult = input.adults.map((a) => ({ name: a.name, free: adultFreeHalves(a, input, date) }));
+    // Older children who can look after siblings, and the halves they are at home.
+    const carers = input.children
+      .filter((c) => c.canCoverFrom && c.canCoverFrom <= date)
+      .map((c) => ({ id: c.id, name: c.name, free: childHomeHalves(input, c.id, date) }));
     const children: ChildDayCover[] = [];
     for (const child of input.children) {
+      if (child.noCoverFrom && child.noCoverFrom <= date) continue;
       const sd = schoolDay(input, child.id, date);
       if (!sd.closed.length) continue;
       const todays = input.events.filter((e) => e.personIds.includes(child.id) && e.start <= date && date <= e.end);
@@ -126,7 +140,15 @@ export function coverage(input: CoverageInput): CoverDay[] {
       const halves: HalfCover[] = sd.closed.map(({ half, reason }) => ({
         half,
         reason,
-        parents: away ? [] : [...new Set([...freeByAdult.filter((a) => a.free.includes(half)).map((a) => a.name), ...withChild])],
+        parents: away
+          ? []
+          : [
+              ...new Set([
+                ...freeByAdult.filter((a) => a.free.includes(half)).map((a) => a.name),
+                ...withChild,
+                ...carers.filter((c) => c.id !== child.id && c.free.includes(half)).map((c) => c.name)
+              ])
+            ],
         external: away
           ? []
           : input.cover

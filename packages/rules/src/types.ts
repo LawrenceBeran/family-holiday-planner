@@ -120,6 +120,10 @@ export interface Child {
   dateOfBirth: ISODate;
   /** Gets DLA, PIP or AFIP: parental leave can be taken in days. */
   disabilityAward: boolean;
+  /** From this date the child can be at home without an adult. Blank: always needs cover. */
+  noCoverFrom?: ISODate | null;
+  /** From this date the child can look after younger brothers and sisters. */
+  canCoverFrom?: ISODate | null;
 }
 
 export type ClosureKind = 'holiday' | 'inset' | 'exam' | 'other';

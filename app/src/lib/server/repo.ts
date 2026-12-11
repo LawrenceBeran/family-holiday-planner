@@ -26,6 +26,9 @@ export interface Person {
 	disabilityAward: boolean;
 	colour: string;
 	sort: number;
+	/** Children only: see Child.noCoverFrom and Child.canCoverFrom. */
+	noCoverFrom?: string | null;
+	canCoverFrom?: string | null;
 }
 
 export interface ParentalPrior {
@@ -88,7 +91,9 @@ function toPerson(r: Row): Person {
 		dateOfBirth: s(r.date_of_birth),
 		disabilityAward: !!r.disability_award,
 		colour: String(r.colour),
-		sort: Number(r.sort)
+		sort: Number(r.sort),
+		noCoverFrom: s(r.no_cover_from),
+		canCoverFrom: s(r.can_cover_from)
 	};
 }
 
@@ -174,7 +179,7 @@ export function loadHousehold(): Household {
 		adults: people.filter((p) => p.role === 'adult'),
 		children: people
 			.filter((p) => p.role === 'child')
-			.map((p) => ({ id: p.id, name: p.name, dateOfBirth: p.dateOfBirth ?? '2000-01-01', disabilityAward: p.disabilityAward, colour: p.colour })),
+			.map((p) => ({ id: p.id, name: p.name, dateOfBirth: p.dateOfBirth ?? '2000-01-01', disabilityAward: p.disabilityAward, colour: p.colour, noCoverFrom: p.noCoverFrom ?? null, canCoverFrom: p.canCoverFrom ?? null })),
 		employments,
 		adjustments,
 		bookings,
@@ -193,11 +198,13 @@ export function loadHousehold(): Household {
 export function savePerson(p: Omit<Person, 'id' | 'colour' | 'sort'> & { id?: string; colour?: string }): string {
 	const db = getDb();
 	if (p.id) {
-		db.prepare('UPDATE people SET name = ?, date_of_birth = ?, disability_award = ?, colour = COALESCE(?, colour) WHERE id = ?').run(
+		db.prepare('UPDATE people SET name = ?, date_of_birth = ?, disability_award = ?, colour = COALESCE(?, colour), no_cover_from = ?, can_cover_from = ? WHERE id = ?').run(
 			p.name,
 			p.dateOfBirth,
 			p.disabilityAward ? 1 : 0,
 			p.colour ?? null,
+			p.noCoverFrom ?? null,
+			p.canCoverFrom ?? null,
 			p.id
 		);
 		return p.id;

@@ -20,6 +20,14 @@
 		rows = data.enrolments.map((e) => structuredClone(e));
 		fresh = blank();
 	});
+	// svelte-ignore state_referenced_locally
+	let noCover = $state(!!data.child.noCoverFrom);
+	// svelte-ignore state_referenced_locally
+	let canCover = $state(!!data.child.canCoverFrom);
+	$effect(() => {
+		noCover = !!data.child.noCoverFrom;
+		canCover = !!data.child.canCoverFrom;
+	});
 	const schoolName = (id: string) => data.schools.find((s) => s.id === id)?.name ?? 'Unknown school';
 </script>
 
@@ -38,6 +46,24 @@
 			<label class="check"><input type="checkbox" name="disabilityAward" checked={data.child.disabilityAward} /> Gets DLA, PIP or AFIP (parental leave can then be taken in days)</label>
 		</div>
 		<p class="small muted">Parental leave for {data.child.name} can be taken until {fmtDate(data.parentalEnds)}.</p>
+		<h3>Cover</h3>
+		<div class="row">
+			<div class="field">
+				<label class="check"><input type="checkbox" name="noCover" bind:checked={noCover} /> Can be at home without an adult</label>
+			</div>
+			{#if noCover}<div class="field"><label for="ncf">From</label><input id="ncf" name="noCoverFrom" type="date" value={data.child.noCoverFrom ?? data.today} min={data.child.dateOfBirth} /></div>{/if}
+		</div>
+		<div class="row">
+			<div class="field">
+				<label class="check"><input type="checkbox" name="canCover" bind:checked={canCover} /> Can look after brothers and sisters</label>
+			</div>
+			{#if canCover}<div class="field"><label for="ccf">From</label><input id="ccf" name="canCoverFrom" type="date" value={data.child.canCoverFrom ?? data.today} min={data.child.dateOfBirth} /></div>{/if}
+		</div>
+		<p class="small muted">
+			From the first date, school holidays no longer show as gaps for {data.child.name}. From the second, {data.child.name} counts as cover for the others on days they are at home.
+			There is no legal age for leaving a child at home alone in England; it is the parents' judgement
+			(<a href="https://www.gov.uk/law-on-leaving-your-child-home-alone" target="_blank" rel="noreferrer">GOV.UK</a>).
+		</p>
 		<button>Save</button>
 	</form>
 </section>

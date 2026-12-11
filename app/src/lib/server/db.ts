@@ -112,6 +112,11 @@ const MIGRATIONS: string[] = [
 		break_after TEXT
 	);
 	CREATE INDEX terms_school ON terms(school_id, start_date);
+	`,
+	// v4: per-child cover settings, each from a date.
+	`
+	ALTER TABLE people ADD COLUMN no_cover_from TEXT;
+	ALTER TABLE people ADD COLUMN can_cover_from TEXT;
 	`
 ];
 
