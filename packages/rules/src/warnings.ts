@@ -2,7 +2,7 @@ import { diffDays, eachDay, type ISODate } from './dates.ts';
 import { overlappingBookings } from './bookings.ts';
 import type { AnnualSummary } from './annual.ts';
 import { schoolDay, type CoverageInput } from './coverage.ts';
-import type { Booking, Child, Division, FamilyEvent, RuleWarning } from './types.ts';
+import type { Booking, Child, Division, Enrolment, FamilyEvent, RuleWarning } from './types.ts';
 
 /** Days before expiry at which unused carry-over is flagged. */
 export const CARRY_OVER_WARNING_DAYS = 60;
@@ -73,6 +73,45 @@ export function termTimeWarnings(
 }
 
 const ORDER = { error: 0, warning: 1, info: 2 } as const;
+
+/**
+ * School changeover checks for each child: enrolments that overlap, and a
+ * last school with an end date but no next school entered (days after it are
+ * not checked for cover). Children who no longer need cover by then are skipped.
+ */
+export function enrolmentWarnings(children: readonly Child[], enrolments: readonly Enrolment[], schoolNames: Record<string, string>): RuleWarning[] {
+  const out: RuleWarning[] = [];
+  for (const c of children) {
+    const own = enrolments.filter((e) => e.childId === c.id).sort((a, b) => (a.from < b.from ? -1 : 1));
+    if (!own.length) {
+      out.push({ code: 'no-enrolment', severity: 'info', childId: c.id, message: `${c.name} is not linked to a school, so their school holidays are not checked.` });
+      continue;
+    }
+    for (let i = 1; i < own.length; i++) {
+      const prev = own[i - 1]!;
+      const cur = own[i]!;
+      if (!prev.to || prev.to >= cur.from) {
+        out.push({
+          code: 'enrolment-overlap',
+          severity: 'warning',
+          childId: c.id,
+          message: `${c.name} is at ${schoolNames[prev.schoolId] ?? 'one school'} and ${schoolNames[cur.schoolId] ?? 'another'} at the same time from ${cur.from}. Set an end date for the first school.`
+        });
+      }
+    }
+    const last = own[own.length - 1]!;
+    if (last.to && !(c.noCoverFrom && c.noCoverFrom <= last.to)) {
+      out.push({
+        code: 'no-next-school',
+        severity: 'info',
+        childId: c.id,
+        date: last.to,
+        message: `${c.name} leaves ${schoolNames[last.schoolId] ?? 'school'} on ${last.to} with no next school entered, so later days are not checked for cover.`
+      });
+    }
+  }
+  return out;
+}
 
 export function sortWarnings(ws: RuleWarning[]): RuleWarning[] {
   return [...ws].sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || (a.date ?? '').localeCompare(b.date ?? ''));

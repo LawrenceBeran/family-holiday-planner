@@ -71,6 +71,10 @@
 <section class="panel">
 	<h2 style="margin-top:0">School</h2>
 	<p class="small muted">Set when {data.child.name} goes to each school and which days they attend. A day or half day they do not attend counts as needing cover.</p>
+	<p class="small muted">
+		Changing school: give the old school an end date (its last day of term) and add the new school from its first day of term.
+		Weekdays in between, such as the summer holiday, count as needing cover.
+	</p>
 	<FormMessage {form} name="enrol" />
 	{#if !data.schools.length}
 		<p>Add a school on the <a href="/schools">Schools</a> page first.</p>

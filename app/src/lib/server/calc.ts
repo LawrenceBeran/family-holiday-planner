@@ -18,6 +18,7 @@ import {
 	partOn,
 	schoolDay,
 	sortWarnings,
+	enrolmentWarnings,
 	suggestedCarryOver,
 	termOn,
 	termTimeWarnings,
@@ -122,11 +123,7 @@ export function allWarnings(h: Household, positions: AdultPosition[], today: ISO
 	out.push(...overlapWarnings(h.bookings, names));
 	const upcomingEvents = h.events.filter((e) => e.end >= today);
 	out.push(...termTimeWarnings(upcomingEvents, h.children, coverageInput(h, today, today)));
-	for (const c of h.children) {
-		if (!h.enrolments.some((e) => e.childId === c.id)) {
-			out.push({ code: 'no-enrolment', severity: 'info', childId: c.id, message: `${c.name} is not linked to a school, so their closures are not checked.` });
-		}
-	}
+	out.push(...enrolmentWarnings(h.children, h.enrolments, Object.fromEntries(h.schools.map((s) => [s.id, s.name]))));
 	return sortWarnings(out);
 }
 
