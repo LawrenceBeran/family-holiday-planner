@@ -32,6 +32,12 @@ export function enrolmentOn(enrolments: readonly Enrolment[], childId: string, d
   return enrolments.find((e) => e.childId === childId && e.from <= date && (!e.to || date <= e.to)) ?? null;
 }
 
+/** True when a child has left one school before this date and starts another after it. */
+export function betweenSchools(enrolments: readonly Enrolment[], childId: string, date: ISODate): boolean {
+  const own = enrolments.filter((e) => e.childId === childId);
+  return own.some((e) => e.to && e.to < date) && own.some((e) => e.from > date);
+}
+
 export interface SchoolDay {
   enrolled: boolean;
   /** Halves the child is in school. */
@@ -40,10 +46,20 @@ export interface SchoolDay {
   closed: { half: Half; reason: string }[];
 }
 
-/** Whether a child is in school on a date, half by half. Weekends are never school days. */
+/**
+ * Whether a child is in school on a date, half by half. Weekends are never
+ * school days. Weekdays with no school because the child is between schools
+ * count as closed; before the first school or after the last, nothing is known.
+ */
 export function schoolDay(input: Pick<CoverageInput, 'schools' | 'enrolments' | 'bankHolidays' | 'householdDivision'>, childId: string, date: ISODate): SchoolDay {
   const enr = enrolmentOn(input.enrolments, childId, date);
-  if (!enr || isWeekend(date)) return { enrolled: !!enr, inSchool: [], closed: [] };
+  if (isWeekend(date)) return { enrolled: !!enr, inSchool: [], closed: [] };
+  if (!enr) {
+    // Between leaving one school and starting the next, every weekday needs cover.
+    return betweenSchools(input.enrolments, childId, date)
+      ? { enrolled: false, inSchool: [], closed: (['am', 'pm'] as Half[]).map((half) => ({ half, reason: 'Between schools' })) }
+      : { enrolled: false, inSchool: [], closed: [] };
+  }
   const reasons = new Map<Half, string>();
   const bh = bankHolidayOn(input.bankHolidays[input.householdDivision] ?? [], date);
   if (bh) for (const h of ['am', 'pm'] as Half[]) reasons.set(h, bh.title);

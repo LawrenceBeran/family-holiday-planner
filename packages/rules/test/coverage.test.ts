@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adultFreeHalves, coverage, gapRanges, schoolDay, weekdaysPattern, type CoverageInput, type Enrolment, type School } from '../src/index.ts';
+import { adultFreeHalves, coverage, enrolmentWarnings, gapRanges, schoolDay, weekdaysPattern, type CoverageInput, type Enrolment, type School } from '../src/index.ts';
 import { EW, MON_TO_WED, booking, child, employment } from './fixtures.ts';
 
 const school1: School = { id: 's1', name: 'Hill Primary', closures: [{ start: '2027-05-31', end: '2027-06-04', kind: 'holiday', title: 'May half term' }] };
@@ -155,5 +155,34 @@ describe('coverage', () => {
     const s: School = { id: 's1', name: 'x', closures: [{ start: '2027-07-23', end: '2027-07-27', kind: 'holiday', title: 'Summer' }] };
     const days = coverage(input({ start: '2027-07-23', end: '2027-07-27', schools: [s], enrolments: [enrol('c1', 's1')], adults: [input().adults[0]!] }));
     expect(gapRanges(days)).toEqual([{ start: '2027-07-23', end: '2027-07-27', status: 'gap', days: 3 }]);
+  });
+});
+
+describe('school changeover', () => {
+  // Sam leaves Hill on Wed 21 Jul 2027 and starts Vale on Mon 6 Sep 2027.
+  const changeover = [enrol('c1', 's1', { id: 'a', to: '2027-07-21' }), enrol('c1', 's2', { id: 'b', from: '2027-09-06' })];
+  const i = input({ children: [child({ id: 'c1', name: 'Sam' })], enrolments: changeover, start: '2027-07-19', end: '2027-09-10' });
+
+  it('needs cover on weekdays between leaving one school and starting the next', () => {
+    expect(schoolDay(i, 'c1', '2027-07-22').closed.map((c) => c.reason)).toEqual(['Between schools', 'Between schools']);
+    expect(schoolDay(i, 'c1', '2027-07-24').closed).toEqual([]); // Saturday
+    const days = coverage(i).filter((d) => d.children.some((c) => c.childId === 'c1'));
+    expect(days[0]!.date).toBe('2027-07-22');
+    expect(days[days.length - 1]!.date).toBe('2027-09-03');
+  });
+
+  it('knows nothing after the last school ends', () => {
+    expect(schoolDay({ ...i, enrolments: [changeover[0]!] }, 'c1', '2027-07-22').closed).toEqual([]);
+  });
+
+  it('warns about overlapping schools and a missing next school', () => {
+    const names = { s1: 'Hill', s2: 'Vale' };
+    const kids = [child({ id: 'c1', name: 'Sam' }), child({ id: 'c2', name: 'Alex' })];
+    expect(enrolmentWarnings(kids, changeover, names).map((w) => w.code)).toEqual(['no-enrolment']);
+    const overlap = [enrol('c1', 's1', { id: 'a' }), enrol('c1', 's2', { id: 'b', from: '2027-09-06' })];
+    expect(enrolmentWarnings(kids.slice(0, 1), overlap, names)[0]!.message).toMatch(/Hill and Vale at the same time from 2027-09-06/);
+    const leaving = [enrol('c1', 's1', { id: 'a', to: '2027-07-21' })];
+    expect(enrolmentWarnings(kids.slice(0, 1), leaving, names)[0]!.code).toBe('no-next-school');
+    expect(enrolmentWarnings([{ ...kids[0]!, noCoverFrom: '2027-07-01' }], leaving, names)).toEqual([]);
   });
 });
