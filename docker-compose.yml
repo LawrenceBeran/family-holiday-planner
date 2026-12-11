@@ -1,0 +1,21 @@
+services:
+  planner:
+    build: .
+    image: family-holiday-planner:latest
+    container_name: family-holiday-planner
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Required unless the app is only reachable from a trusted network.
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
+      # The URL you open the app at. Needed for form posts to be accepted.
+      ORIGIN: ${ORIGIN:-http://localhost:3000}
+      # Behind a reverse proxy, uncomment so login throttling sees the real client address.
+      # ADDRESS_HEADER: X-Forwarded-For
+      # XFF_DEPTH: "1"
+    volumes:
+      - planner-data:/data
+
+volumes:
+  planner-data:

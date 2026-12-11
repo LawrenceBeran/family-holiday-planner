@@ -1,0 +1,19 @@
+{
+  "name": "family-holiday-planner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/rules",
+    "app"
+  ],
+  "engines": {
+    "node": ">=22.17"
+  },
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "check": "npm run typecheck -w @fhp/rules && npm run check -w app",
+    "build": "npm run build -w app",
+    "dev": "npm run dev -w app"
+  }
+}
