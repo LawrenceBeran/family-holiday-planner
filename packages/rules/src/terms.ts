@@ -79,7 +79,7 @@ export function termProblem(t: Term): string | null {
   if (!hs !== !he) return 'Give both the first and last day of the half term, or neither.';
   if (hs && he) {
     if (he < hs) return 'The half term ends before it starts.';
-    if (hs <= t.start || he >= t.end) return 'The half term must fall inside the term, with teaching days before and after it.';
+    if (hs <= t.start || he >= t.end || he <= t.start) return 'The half term must fall inside the term, with teaching days before and after it.';
   }
   return null;
 }

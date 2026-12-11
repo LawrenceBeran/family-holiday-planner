@@ -24,9 +24,16 @@
 	let noCover = $state(!!data.child.noCoverFrom);
 	// svelte-ignore state_referenced_locally
 	let canCover = $state(!!data.child.canCoverFrom);
+	// svelte-ignore state_referenced_locally
+	let noCoverFrom = $state(data.child.noCoverFrom ?? data.today);
 	$effect(() => {
 		noCover = !!data.child.noCoverFrom;
 		canCover = !!data.child.canCoverFrom;
+		noCoverFrom = data.child.noCoverFrom ?? data.today;
+	});
+	// Looking after siblings needs the child to be fine at home alone first.
+	$effect(() => {
+		if (!noCover) canCover = false;
 	});
 	const schoolName = (id: string) => data.schools.find((s) => s.id === id)?.name ?? 'Unknown school';
 </script>
@@ -51,16 +58,16 @@
 			<div class="field">
 				<label class="check"><input type="checkbox" name="noCover" bind:checked={noCover} /> Can be at home without an adult</label>
 			</div>
-			{#if noCover}<div class="field"><label for="ncf">From</label><input id="ncf" name="noCoverFrom" type="date" value={data.child.noCoverFrom ?? data.today} min={data.child.dateOfBirth} /></div>{/if}
+			{#if noCover}<div class="field"><label for="ncf">From</label><input id="ncf" name="noCoverFrom" type="date" bind:value={noCoverFrom} min={data.child.dateOfBirth} /></div>{/if}
 		</div>
 		<div class="row">
 			<div class="field">
-				<label class="check"><input type="checkbox" name="canCover" bind:checked={canCover} /> Can look after brothers and sisters</label>
+				<label class="check"><input type="checkbox" name="canCover" bind:checked={canCover} disabled={!noCover} /> Can look after brothers and sisters</label>
 			</div>
-			{#if canCover}<div class="field"><label for="ccf">From</label><input id="ccf" name="canCoverFrom" type="date" value={data.child.canCoverFrom ?? data.today} min={data.child.dateOfBirth} /></div>{/if}
+			{#if canCover && noCover}<div class="field"><label for="ccf">From</label><input id="ccf" name="canCoverFrom" type="date" value={data.child.canCoverFrom ?? noCoverFrom} min={noCoverFrom} /></div>{/if}
 		</div>
 		<p class="small muted">
-			From the first date, school holidays no longer show as gaps for {data.child.name}. From the second, {data.child.name} counts as cover for the others on days they are at home.
+			From the first date, school holidays no longer show as gaps for {data.child.name}. From the second (which needs the first), {data.child.name} counts as cover for the others on days they are at home.
 			There is no legal age for leaving a child at home alone in England; it is the parents' judgement
 			(<a href="https://www.gov.uk/law-on-leaving-your-child-home-alone" target="_blank" rel="noreferrer">GOV.UK</a>).
 		</p>
