@@ -5,6 +5,10 @@ declare global {
 			authenticated: boolean;
 		}
 	}
+	/** Set at build time in vite.config.ts. */
+	const __APP_VERSION__: string;
+	const __APP_COMMIT__: string;
+	const __APP_BUILT__: string;
 }
 
 export {};

@@ -1,6 +1,6 @@
 # Family Holiday Planner
 
-Last updated: 11 December 2026
+Last updated: 11 December 2026, 15:30 GMT
 
 A self-hosted web app for a household to plan its holidays in one place. It tracks each adult's annual leave, carried-forward days, bought (flexible) holiday and UK unpaid parental leave, alongside each child's school closures. It answers two questions: how much leave each adult has left, and which school closure days still have nobody covering them.
 
@@ -49,6 +49,8 @@ Edit `.env` to set `APP_PASSWORD` and `ORIGIN` (the address you open the app at,
 ```
 docker compose up -d --build
 ```
+
+The page footer and `/healthz` show the version, commit and build date. Docker cannot see the git history, so to show the commit there build with `GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d --build` (PowerShell: `$env:GIT_SHA = git rev-parse --short HEAD` first).
 
 Data lives in the `planner-data` volume as one SQLite file. The app needs outbound HTTPS to `www.gov.uk` to refresh bank holidays weekly; without it, it uses the snapshot bundled in the image (2025 to 2029).
 
