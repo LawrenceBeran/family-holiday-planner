@@ -10,8 +10,10 @@ export const load: PageServerLoad = () => {
 			id: s.id,
 			name: s.name,
 			url: s.url,
-			closures: s.closures.length,
-			lastClosure: s.closures[s.closures.length - 1]?.end ?? null,
+			terms: s.terms.length,
+			closures: s.closures.filter((c) => !c.fromTerm).length,
+			// Dates are known up to the end of the last term, or the last closure entered.
+			knownTo: [...s.terms.map((t) => t.end), ...s.closures.map((c) => c.end)].sort().pop() ?? null,
 			children: h.enrolments.filter((e) => e.schoolId === s.id).map((e) => h.children.find((c) => c.id === e.childId)?.name).filter(Boolean)
 		}))
 	};

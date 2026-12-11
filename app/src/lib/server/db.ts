@@ -98,7 +98,21 @@ const MIGRATIONS: string[] = [
 	);
 	`,
 	// v2: "Holiday" and "Half term" were labels only; merge them into one type.
-	`UPDATE closures SET kind = 'holiday' WHERE kind = 'half-term';`
+	`UPDATE closures SET kind = 'holiday' WHERE kind = 'half-term';`,
+	// v3: term dates, from which half terms and holidays are worked out.
+	`
+	CREATE TABLE terms (
+		id TEXT PRIMARY KEY,
+		school_id TEXT NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+		title TEXT NOT NULL,
+		start_date TEXT NOT NULL,
+		end_date TEXT NOT NULL,
+		half_start TEXT,
+		half_end TEXT,
+		break_after TEXT
+	);
+	CREATE INDEX terms_school ON terms(school_id, start_date);
+	`
 ];
 
 export function migrate(db: DB): void {

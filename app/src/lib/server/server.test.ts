@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { weekdaysPattern } from '@fhp/rules';
 import { openDb, setDb } from './db.ts';
 import { applyFeed, ensureBankHolidays } from './bankHolidays.ts';
-import { loadHousehold, saveBooking, saveClosure, saveEmployment, saveEnrolment, savePerson, saveSchool } from './repo.ts';
+import { loadHousehold, saveBooking, saveClosure, saveEmployment, saveEnrolment, savePerson, saveSchool, saveTerm } from './repo.ts';
 import { adultPositions, allWarnings, coverDays, plannerYear } from './calc.ts';
 import { checkPassword, createSession, validSession } from './auth.ts';
 import { employmentFromForm } from './forms.ts';
@@ -71,6 +71,20 @@ describe('database round trip', () => {
 		expect(jun1.adults).toHaveLength(1);
 		expect(jun1.cover).toBe('covered');
 		expect(grid.months[1]!.days).toHaveLength(28);
+	});
+});
+
+describe('term dates', () => {
+	it('turns terms into holidays that count for cover', () => {
+		const { child } = household();
+		const school = loadHousehold().schools[0]!.id;
+		saveTerm(school, { title: 'Spring term', start: '2027-01-05', end: '2027-03-26', halfTermStart: '2027-02-15', halfTermEnd: '2027-02-19' });
+		saveTerm(school, { title: 'Summer term', start: '2027-04-12', end: '2027-07-21', breakAfter: null });
+		const h = loadHousehold();
+		const titles = h.schools[0]!.closures.map((c) => `${c.title} ${c.start}`);
+		expect(titles).toEqual(['Spring half term 2027-02-15', 'Easter holiday 2027-03-29', 'May half term 2027-05-31']);
+		const days = coverDays(h, '2027-03-29', '2027-04-09').filter((d) => d.children.some((c) => c.childId === child));
+		expect(days.length).toBe(10); // Mon 29 Mar to Fri 9 Apr
 	});
 });
 

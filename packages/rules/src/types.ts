@@ -132,12 +132,28 @@ export interface Closure {
   title: string;
   /** Single-day closures can be AM or PM only. */
   part?: Exclude<DayPart, 'off'>;
+  /** Set when the closure is worked out from term dates rather than entered. */
+  fromTerm?: { termId?: string; type: 'half-term' | 'break' };
+}
+
+/** A school term: the days children are taught, with an optional half term inside it. */
+export interface Term {
+  id?: string;
+  title: string;
+  start: ISODate;
+  end: ISODate;
+  halfTermStart?: ISODate | null;
+  halfTermEnd?: ISODate | null;
+  /** Name for the break after this term; blank means the automatic name. */
+  breakAfter?: string | null;
 }
 
 export interface School {
   id: string;
   name: string;
+  /** Entered closures plus the breaks worked out from terms (see termBreaks). */
   closures: Closure[];
+  terms?: Term[];
 }
 
 export interface Enrolment {

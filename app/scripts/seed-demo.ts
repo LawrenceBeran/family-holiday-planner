@@ -17,6 +17,7 @@ import {
 	saveEvent,
 	savePerson,
 	saveSchool,
+	saveTerm,
 	setParentalPrior,
 	setSetting
 } from '../src/lib/server/repo.ts';
@@ -86,15 +87,17 @@ setParentalPrior(alex, jamie, 3);
 
 const hill = saveSchool({ name: 'Hill Academy (example)', url: null });
 const vale = saveSchool({ name: 'Vale School (example, independent)', url: null });
+// Hill uses term dates (the holidays are worked out from them); Vale has closures entered directly.
+const hillTerms: [string, string, string, string, string | null, string | null][] = [
+	['Autumn term', '2026-09-03', '2026-12-18', '2026-10-26', '2026-10-30', null],
+	['Spring term', '2027-01-04', '2027-03-26', '2027-02-15', '2027-02-19', null],
+	['Summer term', '2027-04-12', '2027-07-21', '2027-05-31', '2027-06-04', null],
+	['Autumn term', '2027-09-03', '2027-12-17', '2027-10-25', '2027-10-29', null]
+];
+for (const [title, start, end, halfTermStart, halfTermEnd, breakAfter] of hillTerms) saveTerm(hill, { title, start, end, halfTermStart, halfTermEnd, breakAfter });
 const closures: [string, string, string, string, string][] = [
-	[hill, '2026-12-21', '2027-01-01', 'holiday', 'Christmas holiday'],
 	[hill, '2027-01-04', '2027-01-04', 'inset', 'INSET day'],
-	[hill, '2027-02-15', '2027-02-19', 'holiday', 'February half term'],
-	[hill, '2027-03-29', '2027-04-09', 'holiday', 'Easter holiday'],
-	[hill, '2027-05-31', '2027-06-04', 'holiday', 'May half term'],
 	[hill, '2027-06-07', '2027-06-07', 'inset', 'INSET day'],
-	[hill, '2027-07-22', '2027-09-02', 'holiday', 'Summer holiday'],
-	[hill, '2027-10-25', '2027-10-29', 'holiday', 'October half term'],
 	[vale, '2026-12-12', '2027-01-06', 'holiday', 'Christmas holiday'],
 	[vale, '2027-02-12', '2027-02-21', 'holiday', 'February half term'],
 	[vale, '2027-03-20', '2027-04-13', 'holiday', 'Easter holiday'],

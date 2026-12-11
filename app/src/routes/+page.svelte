@@ -17,7 +17,7 @@
 		<ol>
 			<li class:done={!setup.adults}>Add each adult and their employment on <a href="/setup">Setup</a>.</li>
 			<li class:done={!setup.children}>Add each child with their date of birth on <a href="/setup">Setup</a>.</li>
-			<li class:done={!setup.schools}>Add each school and its closures on <a href="/schools">Schools</a>.</li>
+			<li class:done={!setup.schools}>Add each school and its term dates on <a href="/schools">Schools</a>.</li>
 			<li class:done={!setup.enrolments}>Link each child to their school from their page under <a href="/setup">Setup</a>.</li>
 			<li>Book leave on the <a href="/planner">Year planner</a> or <a href="/bookings">Leave</a> page, then check <a href="/cover">School cover</a>.</li>
 		</ol>
@@ -83,7 +83,7 @@
 	<section class="panel">
 		<h2 style="margin-top:0">School cover, next 6 months</h2>
 		{#if data.coverTotals.days === 0}
-			<p class="muted">No school closures entered up to {fmtDate(data.coverTotals.horizon, false)}.</p>
+			<p class="muted">No school holidays entered up to {fmtDate(data.coverTotals.horizon, false)}.</p>
 		{:else}
 			<p>
 				{data.coverTotals.days} weekdays with a child out of school:

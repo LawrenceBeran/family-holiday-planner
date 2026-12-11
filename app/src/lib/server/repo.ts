@@ -10,8 +10,10 @@ import type {
 	Employment,
 	Enrolment,
 	FamilyEvent,
-	School
+	School,
+	Term
 } from '@fhp/rules';
+import { termBreaks } from '@fhp/rules';
 import { getDb } from './db.ts';
 
 export const DIVISIONS: Division[] = ['england-and-wales', 'scotland', 'northern-ireland'];
@@ -40,6 +42,7 @@ export interface CoverPerson {
 
 export interface SchoolRecord extends School {
 	url: string | null;
+	terms: Term[];
 }
 
 export interface Household {
@@ -118,14 +121,22 @@ export function loadHousehold(): Household {
 		notes: s(r.notes)
 	}));
 	const closures = all('SELECT * FROM closures ORDER BY start_date');
-	const schools: SchoolRecord[] = all('SELECT * FROM schools ORDER BY name').map((r) => ({
-		id: String(r.id),
-		name: String(r.name),
-		url: s(r.url),
-		closures: closures
+	const terms = all('SELECT * FROM terms ORDER BY start_date');
+	const schools: SchoolRecord[] = all('SELECT * FROM schools ORDER BY name').map((r) => {
+		const entered: Closure[] = closures
 			.filter((c) => c.school_id === r.id)
-			.map((c) => ({ id: String(c.id), start: String(c.start_date), end: String(c.end_date), kind: c.kind as Closure['kind'], title: String(c.title), part: c.part as Closure['part'] }))
-	}));
+			.map((c) => ({ id: String(c.id), start: String(c.start_date), end: String(c.end_date), kind: c.kind as Closure['kind'], title: String(c.title), part: c.part as Closure['part'] }));
+		const schoolTerms: Term[] = terms
+			.filter((t) => t.school_id === r.id)
+			.map((t) => ({ id: String(t.id), title: String(t.title), start: String(t.start_date), end: String(t.end_date), halfTermStart: s(t.half_start), halfTermEnd: s(t.half_end), breakAfter: s(t.break_after) }));
+		return {
+			id: String(r.id),
+			name: String(r.name),
+			url: s(r.url),
+			terms: schoolTerms,
+			closures: [...entered, ...termBreaks(schoolTerms)].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))
+		};
+	});
 	const enrolments: Enrolment[] = all('SELECT * FROM enrolments ORDER BY from_date').map((r) => ({
 		id: String(r.id),
 		childId: String(r.child_id),
@@ -285,6 +296,23 @@ export function saveClosure(schoolId: string, c: Closure): void {
 			 ON CONFLICT(id) DO UPDATE SET start_date = excluded.start_date, end_date = excluded.end_date, kind = excluded.kind, title = excluded.title, part = excluded.part`
 		)
 		.run(c.id || newId(), schoolId, c.start, c.end, c.kind, c.title, c.part ?? 'full');
+}
+
+export function saveTerm(schoolId: string, t: Term): void {
+	getDb()
+		.prepare(
+			`INSERT INTO terms (id, school_id, title, start_date, end_date, half_start, half_end, break_after) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			 ON CONFLICT(id) DO UPDATE SET title = excluded.title, start_date = excluded.start_date, end_date = excluded.end_date, half_start = excluded.half_start, half_end = excluded.half_end, break_after = excluded.break_after`
+		)
+		.run(t.id || newId(), schoolId, t.title, t.start, t.end, t.halfTermStart ?? null, t.halfTermEnd ?? null, t.breakAfter ?? null);
+}
+
+export function renameBreak(termId: string, title: string | null): void {
+	getDb().prepare('UPDATE terms SET break_after = ? WHERE id = ?').run(title, termId);
+}
+
+export function deleteTerm(id: string): void {
+	getDb().prepare('DELETE FROM terms WHERE id = ?').run(id);
 }
 
 export function deleteClosure(id: string): void {

@@ -81,7 +81,7 @@
 						</tr>
 					{/each}
 				{:else}
-					<tr><td colspan="6" class="muted">{data.totals.all ? 'Every day in this period is covered.' : 'No school closures in this period. Add them on the Schools page.'}</td></tr>
+					<tr><td colspan="6" class="muted">{data.totals.all ? 'Every day in this period is covered.' : 'No school holidays in this period. Add term dates on the Schools page.'}</td></tr>
 				{/each}
 			</tbody>
 		</table>
