@@ -1,7 +1,8 @@
 import { addDays, addMonths, diffDays, eachDay, intersectRange, monthDayInYear, yearOf, type ISODate } from './dates.ts';
 import { bookingDays, isActive } from './bookings.ts';
 import { isEmployedOn, leaveYearContaining, serviceAnniversary, termSpans, workdayInfo, type DateRange } from './employment.ts';
-import type { Adjustment, BankHoliday, Booking, BookingStatus, Employment } from './types.ts';
+import type { Adjustment, BankHoliday, Booking, BookingStatus, DayChange, Employment } from './types.ts';
+import { lieuDays } from './workplace.ts';
 
 /** Rounds up to the next half day. Employers may round up, never down (GOV.UK). */
 export function roundUpHalf(x: number): number {
@@ -96,6 +97,8 @@ export interface AnnualSummary {
   carried: number;
   bought: number;
   manual: number;
+  /** Days in lieu for bank holidays or company days worked. */
+  lieu: number;
   /** Everything available this year before deductions. */
   total: number;
   bankHolidayDays: number;
@@ -121,6 +124,7 @@ export interface AnnualSummaryInput {
   bankHolidays: readonly BankHoliday[];
   year: DateRange;
   today: ISODate;
+  dayChanges?: readonly DayChange[];
 }
 
 function emptyStatus(): Record<BookingStatus, number> {
@@ -140,6 +144,7 @@ export function annualSummary(input: AnnualSummaryInput): AnnualSummary {
   const carried = sumKind('carried');
   const bought = sumKind('bought');
   const manual = sumKind('manual');
+  const lieu = lieuDays(emp, input.dayChanges ?? [], input.bankHolidays, year);
 
   const deductions: Deduction[] = [];
   const employedRange = intersectRange(emp.startDate, emp.endDate ?? '9999-12-31', year.start, year.end);
@@ -202,7 +207,7 @@ export function annualSummary(input: AnnualSummaryInput): AnnualSummary {
   const companyDayDays = sumReason('company-day');
   const booked = sumReason('booking');
   const taken = deductions.filter((d) => d.reason === 'booking' && d.date <= today).reduce((s, d) => s + d.days, 0);
-  const total = entitlement + serviceAward + carried + bought + manual;
+  const total = entitlement + serviceAward + carried + bought + manual + lieu;
   const remaining = total - bankHolidayDays - companyDayDays - booked - carriedExpired;
 
   return {
@@ -214,6 +219,7 @@ export function annualSummary(input: AnnualSummaryInput): AnnualSummary {
     carried,
     bought,
     manual,
+    lieu,
     total,
     bankHolidayDays,
     companyDayDays,

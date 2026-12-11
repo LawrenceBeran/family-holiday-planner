@@ -69,7 +69,11 @@ export function pattern(fd: FormData, key: string): Pattern {
 	}
 	const errs = validatePattern(p);
 	if (errs.length) throw new FormError(errs.join(' '));
-	return { anchor: p.anchor, weeks: p.weeks };
+	const home =
+		Array.isArray(p.home) && p.home.length === p.weeks.length && p.home.every((w, i) => Array.isArray(w) && w.length === p.weeks[i]!.length)
+			? p.home.map((w) => w.map(Boolean))
+			: undefined;
+	return home && home.some((w) => w.some(Boolean)) ? { anchor: p.anchor, weeks: p.weeks, home } : { anchor: p.anchor, weeks: p.weeks };
 }
 
 export function ids(fd: FormData, key: string): string[] {

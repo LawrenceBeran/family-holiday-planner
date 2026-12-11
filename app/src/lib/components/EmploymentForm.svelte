@@ -69,7 +69,7 @@
 				<div class="field"><button type="button" class="link" onclick={() => terms.splice(i, 1)}>Remove this period</button></div>
 			{/if}
 		</div>
-		<PatternEditor name={`term_pattern_${i}`} bind:value={t.pattern} label="Days worked" />
+		<PatternEditor name={`term_pattern_${i}`} bind:value={t.pattern} label="Days worked" homeOption />
 	</div>
 {/each}
 <button type="button" class="secondary" onclick={addTerm}>Add a change of hours</button>

@@ -11,7 +11,7 @@ function carryOffers(h: Household, today: string): (CarryOverOffer & { name: str
 	return h.adults.flatMap((a) => {
 		const emp = employmentFor(h, a.id, today);
 		if (!emp) return [];
-		const o = carryOverOffer({ employment: emp, bookings: h.bookings, adjustments: h.adjustments, bankHolidays: h.bankHolidays[emp.bankHolidayDivision], today });
+		const o = carryOverOffer({ employment: emp, bookings: h.bookings, adjustments: h.adjustments, bankHolidays: h.bankHolidays[emp.bankHolidayDivision], today, dayChanges: h.dayChanges });
 		return o && !getSetting(dismissKey(o)) ? [{ ...o, name: a.name }] : [];
 	});
 }

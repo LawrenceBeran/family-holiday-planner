@@ -6,7 +6,7 @@
 	let { data }: PageProps = $props();
 
 	const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-	let show = $state({ closures: true, leave: true, events: true, cover: true, parttime: false });
+	let show = $state({ closures: true, leave: true, events: true, cover: true, parttime: false, changes: true });
 	let hidden = $state<Record<string, boolean>>({});
 
 	const names = $derived(Object.fromEntries([...data.adults, ...data.children].map((p) => [p.id, p.name])));
@@ -44,6 +44,7 @@
 		for (const c of d.children) lines.push(`${names[c.childId]}: ${c.reason}${c.part !== 'full' ? ` (${c.part.toUpperCase()})` : ''}`);
 		for (const a of d.adults) lines.push(`${names[a.personId]}: ${TYPE_LABEL[a.type]}, ${STATUS_LABEL[a.status]}${a.part !== 'full' ? ` (${a.part.toUpperCase()})` : ''}`);
 		for (const id of d.offAdults) lines.push(`${names[id]}: not working`);
+		for (const c of d.changes) lines.push(`${names[c.personId]}: working ${c.place === 'home' ? 'from home' : 'in the office'}${c.part !== 'full' ? ` (${c.part.toUpperCase()})` : ''}`);
 		for (const e of d.events) lines.push(`${EVENT_KIND_LABEL[e.kind]}: ${e.title}`);
 		if (d.cover === 'gap') lines.push('Nobody home for a child out of school');
 		if (d.cover === 'partial') lines.push('Partly covered');
@@ -67,6 +68,7 @@
 	<label class="check"><input type="checkbox" bind:checked={show.leave} /> Leave</label>
 	<label class="check"><input type="checkbox" bind:checked={show.parttime} /> Non-working days</label>
 	<label class="check"><input type="checkbox" bind:checked={show.events} /> Events</label>
+	<label class="check"><input type="checkbox" bind:checked={show.changes} /> Day changes (H home, W at work)</label>
 	<label class="check"><input type="checkbox" bind:checked={show.cover} /> Cover gaps</label>
 	<span class="sep"></span>
 	{#each [...data.adults, ...data.children] as p (p.id)}
@@ -99,6 +101,11 @@
 				onmouseenter={() => enter(d.date)}
 			>
 				<span class="dow">{DOW[d.dow]}</span>
+				{#if show.changes}
+					{#each d.changes.filter((c) => !hidden[c.personId]) as c, i (i)}
+						<span class="chg" style:color={colours[c.personId]} style:right={`${14 + i * 9}px`}>{c.place === 'home' ? 'H' : 'W'}</span>
+					{/each}
+				{/if}
 				{#if show.events && d.events.length}<span class="ev" title={d.events.map((e) => e.title).join(', ')}>&#9679;</span>{/if}
 				<div class="layers">
 					{#if show.closures}
@@ -172,6 +179,7 @@
 	.cell.today { outline: 2px solid var(--ink); }
 	.cell.sel { outline: 2px solid var(--accent); background: #d7eceb; }
 	.dow { position: absolute; top: 1px; left: 3px; font-size: 0.62rem; color: var(--muted); }
+	.chg { position: absolute; top: -1px; font-size: 0.6rem; font-weight: 700; }
 	.ev { position: absolute; top: -1px; right: 3px; font-size: 0.7rem; color: #555; }
 	.layers { position: absolute; left: 2px; right: 2px; bottom: 2px; top: 0.9rem; display: flex; flex-direction: column; gap: 1px; justify-content: flex-end; }
 	.stripe { height: 4px; border-radius: 1px; opacity: 0.9; }

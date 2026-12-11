@@ -3,15 +3,17 @@ import { addDays, carryOverExpiryDate, leaveYearContaining, leaveYearStarting } 
 import type { Actions, PageServerLoad } from './$types';
 import {
 	deleteAdjustment,
+	deleteDayChange,
 	deleteEmployment,
 	loadHousehold,
 	saveAdjustment,
+	saveDayChange,
 	saveEmployment,
 	savePerson,
 	setParentalPrior
 } from '#lib/server/repo.ts';
 import { adultPositions, employmentFor, todayUK } from '#lib/server/calc.ts';
-import { FormError, date, employmentFromForm, handle, num, oneOf, optDate, text } from '#lib/server/forms.ts';
+import { FormError, bool, date, employmentFromForm, handle, num, oneOf, optDate, text } from '#lib/server/forms.ts';
 
 export const load: PageServerLoad = ({ params, url }) => {
 	const h = loadHousehold();
@@ -28,8 +30,14 @@ export const load: PageServerLoad = ({ params, url }) => {
 			})
 		: [];
 	const position = adultPositions(h, today, today).find((p) => p.personId === person.id) ?? null;
+	const bh = new Map(h.bankHolidays[current?.bankHolidayDivision ?? h.division].map((b) => [b.date, b.title]));
+	const dayChanges = h.dayChanges
+		.filter((c) => c.personId === person.id)
+		.map((c) => ({ ...c, bankHolidays: [...bh.entries()].filter(([d]) => c.start <= d && d <= c.end).map(([, t]) => t) }))
+		.reverse();
 	return {
 		person,
+		dayChanges,
 		employments,
 		editing: url.searchParams.get('edit'),
 		adding: url.searchParams.has('add') || employments.length === 0,
@@ -79,6 +87,31 @@ export const actions: Actions = {
 				note: text(fd, 'note') || null
 			});
 			return { form: 'adjustment', message: 'Added.' };
+		}),
+	saveDayChange: ({ request, params }) =>
+		handle('daychange', async () => {
+			const fd = await request.formData();
+			const start = date(fd, 'start');
+			const end = text(fd, 'end') ? date(fd, 'end') : start;
+			if (end < start) throw new FormError('The last day is before the first.');
+			const part = oneOf(fd, 'part', ['full', 'am', 'pm'] as const);
+			if (part !== 'full' && start !== end) throw new FormError('A half-day change must be a single day.');
+			saveDayChange({
+				personId: params.id,
+				start,
+				end,
+				part,
+				place: oneOf(fd, 'place', ['office', 'home'] as const),
+				lieu: bool(fd, 'lieu'),
+				note: text(fd, 'note', { max: 120 }) || null
+			});
+			return { form: 'daychange', message: 'Saved.' };
+		}),
+	deleteDayChange: ({ request }) =>
+		handle('daychange', async () => {
+			const fd = await request.formData();
+			deleteDayChange(text(fd, 'id', { required: true }));
+			return { form: 'daychange', message: 'Removed.' };
 		}),
 	deleteAdjustment: ({ request }) =>
 		handle('adjustment', async () => {
