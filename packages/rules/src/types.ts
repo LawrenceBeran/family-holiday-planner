@@ -17,6 +17,27 @@ export type Division = 'england-and-wales' | 'scotland' | 'northern-ireland';
 export interface Pattern {
   anchor: ISODate;
   weeks: DayPart[][];
+  /** Same shape as weeks: true where that working day is worked from home. */
+  home?: boolean[][];
+}
+
+export type WorkPlace = 'office' | 'home';
+
+/**
+ * A one-off change to someone's working day, overriding their pattern for a
+ * date or range: working from home, working in the office, or working on a
+ * day normally off (a non-working day, bank holiday or company day).
+ */
+export interface DayChange {
+  id: string;
+  personId: string;
+  start: ISODate;
+  end: ISODate;
+  part: Exclude<DayPart, 'off'>;
+  place: WorkPlace;
+  /** Working a bank holiday or company day gives a day in lieu (added to that leave year). */
+  lieu: boolean;
+  note?: string | null;
 }
 
 export interface BankHoliday {

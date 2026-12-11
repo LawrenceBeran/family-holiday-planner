@@ -71,6 +71,7 @@
 				<div class="stat"><span>Allowance</span><strong>{fmtNum(s.entitlement + s.serviceAward)}</strong></div>
 				{#if s.carried}<div class="stat"><span>Carried forward</span><strong>{fmtNum(s.carried)}</strong></div>{/if}
 				{#if s.bought}<div class="stat"><span>Bought (flexible)</span><strong>{fmtNum(s.bought)}</strong></div>{/if}
+				{#if s.lieu}<div class="stat"><span>Days in lieu</span><strong>{fmtNum(s.lieu)}</strong></div>{/if}
 				{#if s.manual}<div class="stat"><span>Adjustments</span><strong>{fmtNum(s.manual)}</strong></div>{/if}
 				{#if s.bankHolidayDays}<div class="stat"><span>Bank holidays deducted</span><strong>{fmtMinus(s.bankHolidayDays)}</strong></div>{/if}
 				{#if s.companyDayDays}<div class="stat"><span>Company days deducted</span><strong>{fmtMinus(s.companyDayDays)}</strong></div>{/if}

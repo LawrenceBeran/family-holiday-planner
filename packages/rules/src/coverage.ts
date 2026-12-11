@@ -1,8 +1,9 @@
 import { eachDay, isWeekend, type ISODate } from './dates.ts';
 import { bookedHalves, isActive } from './bookings.ts';
-import { bankHolidayOn, workdayInfo } from './employment.ts';
+import { bankHolidayOn } from './employment.ts';
 import { halvesOf, partOn } from './pattern.ts';
-import type { BankHoliday, Booking, Child, CoverAssignment, Division, Employment, Enrolment, FamilyEvent, Half, School } from './types.ts';
+import type { BankHoliday, Booking, Child, CoverAssignment, DayChange, Division, Employment, Enrolment, FamilyEvent, Half, School } from './types.ts';
+import { workingHalves } from './workplace.ts';
 
 export type CoverStatus = 'covered' | 'partial' | 'gap';
 
@@ -26,6 +27,10 @@ export interface CoverageInput {
   householdDivision: Division;
   events: FamilyEvent[];
   cover: CoverAssignment[];
+  /** One-off changes to adults' working days. */
+  dayChanges?: DayChange[];
+  /** Whether an adult working from home counts as cover. Default true. */
+  homeWorkingCovers?: boolean;
 }
 
 export function enrolmentOn(enrolments: readonly Enrolment[], childId: string, date: ISODate): Enrolment | null {
@@ -74,20 +79,25 @@ export function schoolDay(input: Pick<CoverageInput, 'schools' | 'enrolments' | 
   return { enrolled: true, inSchool: (['am', 'pm'] as Half[]).filter((h) => !reasons.has(h)), closed };
 }
 
-/** Halves an adult is free to look after children on a date. */
-export function adultFreeHalves(adult: AdultInput, input: Pick<CoverageInput, 'bookings' | 'bankHolidays' | 'events'>, date: ISODate): Half[] {
-  const working = new Set<Half>();
-  for (const emp of adult.employments) {
-    const info = workdayInfo(emp, input.bankHolidays[emp.bankHolidayDivision] ?? [], date);
-    for (const h of info.open) working.add(h);
-  }
+/**
+ * An adult's day, half by half: free (not working: leave, non-working day,
+ * bank holiday or company day) or working from home. Both are empty when
+ * the adult is at an event that blocks cover.
+ */
+export function adultDay(adult: AdultInput, input: Pick<CoverageInput, 'bookings' | 'bankHolidays' | 'events' | 'dayChanges'>, date: ISODate): { free: Half[]; home: Half[] } {
+  if (input.events.some((e) => e.blocksCover && e.personIds.includes(adult.personId) && e.start <= date && date <= e.end)) return { free: [], home: [] };
+  const working = workingHalves(adult.employments, (emp) => input.bankHolidays[emp.bankHolidayDivision] ?? [], input.dayChanges ?? [], adult.personId, date);
   for (const b of input.bookings) {
     if (b.personId !== adult.personId || !isActive(b)) continue;
     for (const h of bookedHalves(b, date)) working.delete(h);
   }
-  const busy = input.events.some((e) => e.blocksCover && e.personIds.includes(adult.personId) && e.start <= date && date <= e.end);
-  if (busy) return [];
-  return (['am', 'pm'] as Half[]).filter((h) => !working.has(h));
+  const halves: Half[] = ['am', 'pm'];
+  return { free: halves.filter((h) => !working.has(h)), home: halves.filter((h) => working.get(h) === 'home') };
+}
+
+/** Halves an adult is free to look after children on a date. */
+export function adultFreeHalves(adult: AdultInput, input: Pick<CoverageInput, 'bookings' | 'bankHolidays' | 'events' | 'dayChanges'>, date: ISODate): Half[] {
+  return adultDay(adult, input, date).free;
 }
 
 /** Halves of a weekday a child is at home: not in school and not away or at an event. */
@@ -101,6 +111,8 @@ export interface HalfCover {
   half: Half;
   reason: string;
   parents: string[];
+  /** Adults working from home this half. */
+  home: string[];
   external: string[];
 }
 
@@ -132,14 +144,16 @@ function combine(statuses: CoverStatus[]): CoverStatus {
  * (leave, non-working day, bank holiday, company day) and not at an event that
  * blocks cover, when an adult is at the same event as the child, or when
  * external cover is booked, or when a brother or sister who can give cover
- * (canCoverFrom) is at home. A child away on a trip needs no cover, nor does
+ * (canCoverFrom) is at home, or (unless switched off) when an adult is
+ * working from home. A child away on a trip needs no cover, nor does
  * one who can be at home alone (noCoverFrom).
  */
 export function coverage(input: CoverageInput): CoverDay[] {
   const days: CoverDay[] = [];
   for (const date of eachDay(input.start, input.end)) {
     if (isWeekend(date)) continue;
-    const freeByAdult = input.adults.map((a) => ({ name: a.name, free: adultFreeHalves(a, input, date) }));
+    const freeByAdult = input.adults.map((a) => ({ name: a.name, ...adultDay(a, input, date) }));
+    const homeCovers = input.homeWorkingCovers ?? true;
     // Older children who can look after siblings, and the halves they are at home.
     const carers = input.children
       .filter((c) => c.canCoverFrom && c.canCoverFrom <= date && c.noCoverFrom && c.noCoverFrom <= date)
@@ -165,6 +179,7 @@ export function coverage(input: CoverageInput): CoverDay[] {
                 ...carers.filter((c) => c.id !== child.id && c.free.includes(half)).map((c) => c.name)
               ])
             ],
+        home: away ? [] : freeByAdult.filter((a) => a.home.includes(half) && !a.free.includes(half)).map((a) => a.name),
         external: away
           ? []
           : input.cover
@@ -173,7 +188,7 @@ export function coverage(input: CoverageInput): CoverDay[] {
       }));
       const status: CoverStatus = away
         ? 'covered'
-        : combine(halves.map((h) => (h.parents.length || h.external.length ? 'covered' : 'gap')));
+        : combine(halves.map((h) => (h.parents.length || h.external.length || (homeCovers && h.home.length) ? 'covered' : 'gap')));
       children.push({ childId: child.id, childName: child.name, away, halves, status });
     }
     if (!children.length) continue;
@@ -181,7 +196,7 @@ export function coverage(input: CoverageInput): CoverDay[] {
       date,
       children,
       status: combine(children.map((c) => c.status)),
-      usesExternal: children.some((c) => c.halves.some((h) => !h.parents.length && h.external.length))
+      usesExternal: children.some((c) => c.halves.some((h) => !h.parents.length && !(homeCovers && h.home.length) && h.external.length))
     });
   }
   return days;

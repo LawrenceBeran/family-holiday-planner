@@ -8,6 +8,7 @@ import { getDb } from '../src/lib/server/db.ts';
 import { ensureBankHolidays } from '../src/lib/server/bankHolidays.ts';
 import {
 	saveAdjustment,
+	saveDayChange,
 	saveBooking,
 	saveClosure,
 	saveCover,
@@ -48,7 +49,7 @@ saveEmployment({
 	endDate: null,
 	serviceStart: null,
 	leaveYearStart: '01-01',
-	terms: [{ from: '2018-03-01', pattern: weekdaysPattern('2018-03-05'), allowanceDays: 25 }],
+	terms: [{ from: '2018-03-01', pattern: { ...weekdaysPattern('2018-03-05'), home: [[false, true, false, true, false, false, false]] }, allowanceDays: 25 }],
 	bankHolidayDivision: 'england-and-wales',
 	bankHolidaysIncluded: false,
 	companyDays: [
@@ -106,6 +107,10 @@ const closures: [string, string, string, string, string][] = [
 	[vale, '2027-10-16', '2027-11-01', 'holiday', 'October half term']
 ];
 for (const [school, start, end, kind, title] of closures) saveClosure(school, { start, end, kind: kind as 'holiday', title });
+
+// Sam works the Spring bank holiday on site and gets a day in lieu; Alex works one Wednesday from home.
+saveDayChange({ personId: sam, start: '2027-05-31', end: '2027-05-31', part: 'full', place: 'office', lieu: true, note: 'Stocktake' });
+saveDayChange({ personId: alex, start: '2027-02-17', end: '2027-02-17', part: 'full', place: 'home', lieu: false, note: 'Half term' });
 
 saveEnrolment({ childId: jamie, schoolId: hill, from: '2023-09-01', to: null, attendance: weekdaysPattern() });
 saveEnrolment({ childId: robin, schoolId: vale, from: '2021-09-01', to: null, attendance: weekdaysPattern() });

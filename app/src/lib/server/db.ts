@@ -117,6 +117,20 @@ const MIGRATIONS: string[] = [
 	`
 	ALTER TABLE people ADD COLUMN no_cover_from TEXT;
 	ALTER TABLE people ADD COLUMN can_cover_from TEXT;
+	`,
+	// v5: one-off changes to working days (home, office, working a day off or bank holiday).
+	`
+	CREATE TABLE day_changes (
+		id TEXT PRIMARY KEY,
+		person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+		start_date TEXT NOT NULL,
+		end_date TEXT NOT NULL,
+		part TEXT NOT NULL DEFAULT 'full',
+		place TEXT NOT NULL,
+		lieu INTEGER NOT NULL DEFAULT 0,
+		note TEXT
+	);
+	CREATE INDEX day_changes_person ON day_changes(person_id, start_date);
 	`
 ];
 

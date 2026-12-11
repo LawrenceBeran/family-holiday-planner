@@ -51,6 +51,15 @@ export function partOn(p: Pattern, date: ISODate): DayPart {
   return p.weeks[idx]?.[dayOfWeek(date)] ?? 'off';
 }
 
+/** Whether a date's working day is worked from home under a pattern. */
+export function homeOn(p: Pattern, date: ISODate): boolean {
+  const n = p.weeks.length;
+  if (n === 0 || !p.home) return false;
+  const weeksSince = Math.floor(diffDays(mondayOf(p.anchor), date) / 7);
+  const idx = ((weeksSince % n) + n) % n;
+  return !!p.home[idx]?.[dayOfWeek(date)] && partOn(p, date) !== 'off';
+}
+
 /** Average days worked per week across the cycle (half days count 0.5). */
 export function daysPerWeek(p: Pattern): number {
   if (!p.weeks.length) return 0;

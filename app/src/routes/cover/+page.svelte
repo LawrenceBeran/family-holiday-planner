@@ -69,8 +69,8 @@
 										<span class="muted">Away</span>
 									{:else if !h}
 										<span class="muted">At school</span>
-									{:else if h.parents.length}
-										{h.parents.join(', ')}
+									{:else if h.parents.length || (h.home.length && (data.homeWorkingCovers || !h.external.length))}
+										{[...h.parents, ...h.home.map((n) => (data.homeWorkingCovers ? `${n} (home)` : `${n} (home, not counted)`))].join(', ')}
 									{:else if h.external.length}
 										<span class="ext">{h.external.join(', ')}</span>
 									{:else}

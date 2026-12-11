@@ -6,6 +6,7 @@ import type {
 	Child,
 	Closure,
 	CoverAssignment,
+	DayChange,
 	Division,
 	Employment,
 	Enrolment,
@@ -63,6 +64,9 @@ export interface Household {
 	events: FamilyEvent[];
 	coverPeople: CoverPerson[];
 	cover: CoverAssignment[];
+	dayChanges: DayChange[];
+	/** Household setting: an adult working from home counts as cover. */
+	homeWorkingCovers: boolean;
 	bankHolidays: Record<Division, BankHoliday[]>;
 }
 
@@ -189,8 +193,34 @@ export function loadHousehold(): Household {
 		events,
 		coverPeople: all('SELECT * FROM cover_people ORDER BY name').map((r) => ({ id: String(r.id), name: String(r.name), notes: s(r.notes) })),
 		cover,
+		dayChanges: all('SELECT * FROM day_changes ORDER BY start_date').map((r) => ({
+			id: String(r.id),
+			personId: String(r.person_id),
+			start: String(r.start_date),
+			end: String(r.end_date),
+			part: r.part as DayChange['part'],
+			place: r.place as DayChange['place'],
+			lieu: !!r.lieu,
+			note: s(r.note)
+		})),
+		homeWorkingCovers: getSetting('home_working_covers') !== '0',
 		bankHolidays
 	};
+}
+
+/* Day changes */
+
+export function saveDayChange(c: Omit<DayChange, 'id'> & { id?: string }): void {
+	getDb()
+		.prepare(
+			`INSERT INTO day_changes (id, person_id, start_date, end_date, part, place, lieu, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			 ON CONFLICT(id) DO UPDATE SET start_date = excluded.start_date, end_date = excluded.end_date, part = excluded.part, place = excluded.place, lieu = excluded.lieu, note = excluded.note`
+		)
+		.run(c.id || newId(), c.personId, c.start, c.end, c.part, c.place, c.lieu ? 1 : 0, c.note ?? null);
+}
+
+export function deleteDayChange(id: string): void {
+	getDb().prepare('DELETE FROM day_changes WHERE id = ?').run(id);
 }
 
 /* People */

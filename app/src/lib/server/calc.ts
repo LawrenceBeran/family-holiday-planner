@@ -58,7 +58,9 @@ export function coverageInput(h: Household, start: ISODate, end: ISODate): Cover
 		bankHolidays: h.bankHolidays,
 		householdDivision: h.division,
 		events: h.events,
-		cover: h.cover
+		cover: h.cover,
+		dayChanges: h.dayChanges,
+		homeWorkingCovers: h.homeWorkingCovers
 	};
 }
 
@@ -89,7 +91,8 @@ export function adultPositions(h: Household, at: ISODate, today: ISODate): Adult
 				adjustments: h.adjustments,
 				bankHolidays: h.bankHolidays[emp.bankHolidayDivision],
 				year,
-				today
+				today,
+				dayChanges: h.dayChanges
 			});
 			nextYearStart = addDays(year.end, 1);
 			suggestedCarry = suggestedCarryOver(summary.remaining, emp.carryOverCap);
@@ -155,6 +158,8 @@ export interface PlannerDay {
 	children: { childId: string; part: DayPart; reason: string }[];
 	events: { id: string; title: string; kind: string }[];
 	cover: CoverDay['status'] | null;
+	/** Day changes: working from home or in the office, or working a day normally off. */
+	changes: { personId: string; place: 'office' | 'home'; part: DayPart }[];
 }
 
 export function plannerYear(h: Household, year: number): { months: { month: number; days: PlannerDay[] }[] } {
@@ -191,7 +196,18 @@ export function plannerYear(h: Household, year: number): { months: { month: numb
 			return [{ childId: c.id, part: partFromHalves(sd.closed.map((x) => x.half)), reason: sd.closed[0]!.reason }];
 		});
 		const events = h.events.filter((e) => e.start <= date && date <= e.end).map((e) => ({ id: e.id, title: e.title, kind: e.kind }));
-		months[Number(date.slice(5, 7)) - 1]!.days.push({ date, dow, bankHoliday: bh.get(date) ?? null, adults, offAdults, children, events, cover: cov.get(date) ?? null });
+		const changes = h.dayChanges.filter((c) => c.start <= date && date <= c.end).map((c) => ({ personId: c.personId, place: c.place, part: c.part }));
+		months[Number(date.slice(5, 7)) - 1]!.days.push({
+			date,
+			dow,
+			bankHoliday: bh.get(date) ?? null,
+			adults,
+			offAdults: offAdults.filter((id) => !changes.some((c) => c.personId === id)),
+			children,
+			events,
+			cover: cov.get(date) ?? null,
+			changes
+		});
 	}
 	return { months };
 }

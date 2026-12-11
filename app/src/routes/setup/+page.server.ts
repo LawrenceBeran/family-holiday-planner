@@ -12,6 +12,7 @@ export const load: PageServerLoad = () => {
 	return {
 		name: h.name,
 		division: h.division,
+		homeWorkingCovers: h.homeWorkingCovers,
 		adults: h.adults,
 		children: h.children,
 		coverPeople: h.coverPeople,
@@ -31,6 +32,7 @@ export const actions: Actions = {
 			const fd = await request.formData();
 			setSetting('household_name', text(fd, 'name', { required: true, max: 80 }));
 			setSetting('division', oneOf(fd, 'division', DIVISIONS));
+			setSetting('home_working_covers', fd.get('homeWorkingCovers') ? '1' : '0');
 			return { form: 'household', message: 'Saved.' };
 		}),
 	addPerson: ({ request }) =>

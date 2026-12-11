@@ -7,6 +7,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	let dcStart = $state('');
 	let kind = $state('carried');
 	let yearIdx = $state(1);
 	const KIND_LABEL: Record<string, string> = { carried: 'Carried forward (CFw)', bought: 'Bought holiday (FxH)', manual: 'Other adjustment' };
@@ -62,6 +63,51 @@
 		</table>
 		<p><a href="?add">Add another employment</a></p>
 	{/if}
+</section>
+
+<section class="panel" id="day-changes">
+	<h2 style="margin-top:0">Day changes</h2>
+	<p class="small muted">
+		One-off changes to {data.person.name}'s usual pattern: working from home or in the office on a particular day, or working on a day normally off,
+		including a bank holiday or company day. Working at home counts as cover for school holidays (see the household setting on Setup).
+	</p>
+	<FormMessage {form} name="daychange" />
+	<form method="POST" action="?/saveDayChange" class="row" use:enhance>
+		<div class="field"><label for="dc-start">First day</label><input id="dc-start" name="start" type="date" bind:value={dcStart} required /></div>
+		<div class="field"><label for="dc-end">Last day</label><input id="dc-end" name="end" type="date" min={dcStart} /></div>
+		<div class="field">
+			<label for="dc-part">Part</label>
+			<select id="dc-part" name="part"><option value="full">Full day</option><option value="am">Morning</option><option value="pm">Afternoon</option></select>
+		</div>
+		<div class="field">
+			<label for="dc-place">Working</label>
+			<select id="dc-place" name="place"><option value="home">From home</option><option value="office">In the office (or on site)</option></select>
+		</div>
+		<div class="field"><label class="check"><input type="checkbox" name="lieu" checked /> Gives a day in lieu if it is a bank holiday or company day</label></div>
+		<div class="field"><label for="dc-note">Note</label><input id="dc-note" name="note" type="text" /></div>
+		<div class="field"><button>Add</button></div>
+	</form>
+	<table>
+		<thead><tr><th>Dates</th><th>Part</th><th>Working</th><th>Day in lieu</th><th>Note</th><th></th></tr></thead>
+		<tbody>
+			{#each data.dayChanges as c (c.id)}
+				<tr class:past={c.end < data.today}>
+					<td>{c.start === c.end ? fmtDate(c.start) : `${fmtDate(c.start)} to ${fmtDate(c.end)}`}{#if c.bankHolidays.length}<br /><span class="small muted">{c.bankHolidays.join(', ')}</span>{/if}</td>
+					<td>{c.part === 'full' ? 'Full day' : c.part === 'am' ? 'Morning' : 'Afternoon'}</td>
+					<td>{c.place === 'home' ? 'From home' : 'In the office'}</td>
+					<td>{c.lieu ? 'Yes' : 'No'}</td>
+					<td>{c.note ?? ''}</td>
+					<td>
+						<form method="POST" action="?/deleteDayChange" class="inline" use:enhance>
+							<input type="hidden" name="id" value={c.id} /><button class="link">Remove</button>
+						</form>
+					</td>
+				</tr>
+			{:else}
+				<tr><td colspan="6" class="muted">No day changes.</td></tr>
+			{/each}
+		</tbody>
+	</table>
 </section>
 
 <section class="panel" id="adjustments">

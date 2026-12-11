@@ -34,6 +34,9 @@
 					{#each Object.entries(DIVISION_LABEL) as [v, t] (v)}<option value={v}>{t}</option>{/each}
 				</select>
 			</div>
+			<div class="field">
+				<label class="check"><input type="checkbox" name="homeWorkingCovers" checked={data.homeWorkingCovers} /> An adult working from home counts as cover</label>
+			</div>
 			<button>Save</button>
 		</form>
 	</section>

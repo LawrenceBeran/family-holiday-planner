@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { DayPart, Pattern } from '@fhp/rules';
 
-	let { name, value = $bindable(), label = 'Pattern' }: { name: string; value: Pattern; label?: string } = $props();
+	let { name, value = $bindable(), label = 'Pattern', homeOption = false }: { name: string; value: Pattern; label?: string; homeOption?: boolean } = $props();
 
 	const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 	const PARTS: { v: DayPart; t: string }[] = [
@@ -13,12 +13,20 @@
 	const FIVE: DayPart[] = ['full', 'full', 'full', 'full', 'full', 'off', 'off'];
 
 	// The form posts the pattern as JSON.
-	const json = $derived(JSON.stringify({ anchor: value.anchor, weeks: value.weeks }));
+	// Home flags only for worked days; dropped entirely when none are set.
+	const home = $derived(value.weeks.map((w, wi) => w.map((d, di) => d !== 'off' && !!value.home?.[wi]?.[di])));
+	const json = $derived(JSON.stringify({ anchor: value.anchor, weeks: value.weeks, ...(homeOption && home.some((w) => w.some(Boolean)) ? { home } : {}) }));
+	function setHome(wi: number, di: number, on: boolean) {
+		const h = value.weeks.map((w, i) => w.map((_, j) => !!value.home?.[i]?.[j]));
+		h[wi]![di] = on;
+		value.home = h;
+	}
 	const perWeek = $derived(
 		value.weeks.reduce((s, w) => s + w.reduce((t, d) => t + (d === 'full' ? 1 : d === 'off' ? 0 : 0.5), 0), 0) / Math.max(1, value.weeks.length)
 	);
 
 	function preset(kind: 'five' | 'nine' | 'four') {
+		value.home = undefined;
 		if (kind === 'five') value.weeks = [[...FIVE]];
 		if (kind === 'four') value.weeks = [['full', 'full', 'full', 'full', 'off', 'off', 'off']];
 		if (kind === 'nine') value.weeks = [[...FIVE], ['full', 'full', 'full', 'full', 'off', 'off', 'off']];
@@ -45,6 +53,9 @@
 							<select bind:value={value.weeks[wi]![di]} aria-label={`Week ${wi + 1} ${DAYS[di]}`} class={value.weeks[wi]![di]}>
 								{#each PARTS as p (p.v)}<option value={p.v}>{p.t}</option>{/each}
 							</select>
+							{#if homeOption && value.weeks[wi]![di] !== 'off'}
+								<label class="home"><input type="checkbox" checked={home[wi]![di]} onchange={(e) => setHome(wi, di, e.currentTarget.checked)} /> Home</label>
+							{/if}
 						</td>
 					{/each}
 					<td>
@@ -69,7 +80,7 @@
 			<input id={`${name}-anchor`} type="date" bind:value={value.anchor} />
 		</div>
 	{/if}
-	<p class="small muted">Average {perWeek} days a week.</p>
+	<p class="small muted">Average {perWeek} days a week.{#if homeOption}{' '}Tick Home for days usually worked from home.{/if}</p>
 </fieldset>
 
 <style>
@@ -79,4 +90,6 @@
 	td, th { border: none; padding: 0.15rem 0.2rem; }
 	select.off { background: #eceff1; color: var(--muted); }
 	select.am, select.pm { background: #fff4e0; }
+	label.home { display: block; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+	td { vertical-align: top; }
 </style>

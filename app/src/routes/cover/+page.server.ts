@@ -24,7 +24,8 @@ export const load: PageServerLoad = ({ url }) => {
 		children: h.children.map((c) => ({ id: c.id, name: c.name, colour: c.colour })),
 		coverPeople: h.coverPeople,
 		cover: h.cover.filter((c) => c.end >= from && c.start <= to),
-		hasAdults: h.adults.length > 0
+		hasAdults: h.adults.length > 0,
+		homeWorkingCovers: h.homeWorkingCovers
 	};
 };
 
