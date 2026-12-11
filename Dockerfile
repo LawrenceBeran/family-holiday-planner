@@ -9,6 +9,9 @@ COPY app/package.json app/
 # better-sqlite3 ships prebuilt binaries; skipping scripts stops npm trying to compile it.
 RUN npm ci --ignore-scripts
 COPY . .
+# The commit shown in the page footer (.git is not copied into the image).
+ARG GIT_SHA=unknown
+ENV GIT_SHA=$GIT_SHA
 RUN npm test && npm run build
 
 # Runtime stage: the built server plus the one native dependency.

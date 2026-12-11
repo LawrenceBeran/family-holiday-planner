@@ -2,6 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import { validateBooking, type Booking } from '@fhp/rules';
 import type { Actions, PageServerLoad } from './$types';
 import { deleteBooking, loadHousehold, saveBooking } from '#lib/server/repo.ts';
+import { getDb } from '#lib/server/db.ts';
 import { adultPositions, allWarnings, bookingCost, todayUK } from '#lib/server/calc.ts';
 import { FormError, date, handle, oneOf, text } from '#lib/server/forms.ts';
 
@@ -59,7 +60,14 @@ export const actions: Actions = {
 		handle('booking', async () => {
 			const fd = await request.formData();
 			const b = bookingFromForm(fd);
-			saveBooking(b);
+			// A new booking can be for several adults at once (joint holiday): one booking each, same details.
+			const extra = b.id ? [] : fd.getAll('alsoFor').map(String).filter((id) => id && id !== b.personId);
+			const known = new Set(loadHousehold().adults.map((a) => a.id));
+			if (extra.some((id) => !known.has(id))) throw new FormError('Pick adults from the list.');
+			getDb().transaction(() => {
+				saveBooking(b);
+				for (const personId of extra) saveBooking({ ...b, personId });
+			})();
 			const back = text(fd, 'back');
 			if (back.startsWith('/') && !back.startsWith('//')) redirect(303, back);
 			redirect(303, `/bookings?year=${b.start.slice(0, 4)}`);

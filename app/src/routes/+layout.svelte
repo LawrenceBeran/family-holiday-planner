@@ -43,6 +43,7 @@
 	{@render children()}
 	<p class="disclaimer">
 		The planner applies UK statutory defaults. Employment contracts and workplace agreements can override them. It is not legal advice.
+		<br /><span title={`Commit ${__APP_COMMIT__}, built ${__APP_BUILT__}`}>Version {__APP_VERSION__} ({__APP_COMMIT__}, built {__APP_BUILT__})</span>
 	</p>
 </main>
 

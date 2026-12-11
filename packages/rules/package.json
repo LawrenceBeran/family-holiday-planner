@@ -1,6 +1,6 @@
 {
   "name": "@fhp/rules",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Framework-free UK leave and school cover rules for the family holiday planner",
   "type": "module",

@@ -1,6 +1,10 @@
 services:
   planner:
-    build: .
+    build:
+      context: .
+      args:
+        # Shown in the footer. Set it when building, e.g. GIT_SHA=$(git rev-parse --short HEAD) docker compose build
+        GIT_SHA: ${GIT_SHA:-unknown}
     image: family-holiday-planner:latest
     container_name: family-holiday-planner
     restart: unless-stopped

@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import FormMessage from '#lib/components/FormMessage.svelte';
 	import Warnings from '#lib/components/Warnings.svelte';
 	import { STATUS_LABEL, TYPE_LABEL, fmtDate, fmtMinus, fmtNum, fmtRange } from '#lib/format.ts';
 	import { addDays } from '@fhp/rules';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
+	let carryDays = $state<Record<string, number>>({});
 	const pct = (n: number, total: number) => `${Math.max(0, Math.min(100, (n / Math.max(total, 0.0001)) * 100))}%`;
 	const setup = $derived(data.setupNeeded);
 </script>
@@ -23,6 +26,30 @@
 		</ol>
 	</section>
 {/if}
+
+<FormMessage {form} name="carry" />
+{#each data.carryOffers as o (o.personId)}
+	{@const days = carryDays[o.personId] ?? o.suggested}
+	<section class="panel carry">
+		<h2 style="margin-top:0">Carry over {o.name}'s unused leave?</h2>
+		<p>
+			{o.name} had {fmtNum(o.remaining)} day{o.remaining === 1 ? '' : 's'} left in the leave year that ended {fmtDate(o.fromYear.end, false)}.
+			Up to {fmtNum(o.cap)} can usually be carried into this year, to be used by {fmtDate(o.expiry, false)}.
+		</p>
+		<form method="POST" action="?/carryOver" class="row" use:enhance>
+			<input type="hidden" name="personId" value={o.personId} />
+			<div class="field">
+				<label for={`carry-${o.personId}`}>Days to carry over</label>
+				<input id={`carry-${o.personId}`} name="days" type="number" min="0.5" max={o.remaining} step="0.5" value={days} oninput={(e) => (carryDays[o.personId] = Number(e.currentTarget.value))} />
+			</div>
+			<div class="field"><button>Carry over</button></div>
+		</form>
+		<form method="POST" action="?/dismissCarry" use:enhance>
+			<input type="hidden" name="personId" value={o.personId} /><button class="link">Not this year</button>
+		</form>
+		{#if days > o.cap}<p class="small warn-text">That is above the usual cap of {fmtNum(o.cap)}. Only carry more if the employer has agreed it.</p>{/if}
+	</section>
+{/each}
 
 <div class="grid2">
 	{#each data.positions as p (p.personId)}
@@ -131,6 +158,8 @@
 </section>
 
 <style>
+	.carry { border-left: 4px solid #e0a526; }
+	.warn-text { color: #8a5a00; }
 	li.done { text-decoration: line-through; color: var(--muted); }
 	.neg { color: var(--gap); }
 </style>
