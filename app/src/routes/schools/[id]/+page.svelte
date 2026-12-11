@@ -2,7 +2,7 @@
 	import { enhance } from '$app/forms';
 	import FormMessage from '#lib/components/FormMessage.svelte';
 	import { CLOSURE_KIND_LABEL, PART_LABEL, fmtDate } from '#lib/format.ts';
-	import { diffDays, easterSunday, type Closure } from '@fhp/rules';
+	import { academicYearOf, diffDays, easterSunday, type Closure } from '@fhp/rules';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -38,6 +38,17 @@
 		return n;
 	};
 	const ay = (y: number) => `${y}/${String(y + 1).slice(2)}`;
+	// Closures grouped by school year (1 September to 31 August), newest year last.
+	const groups = $derived.by(() => {
+		const out: { year: number; closures: typeof data.school.closures }[] = [];
+		for (const c of data.school.closures) {
+			const y = academicYearOf(c.start);
+			const last = out[out.length - 1];
+			if (last && last.year === y) last.closures.push(c);
+			else out.push({ year: y, closures: [c] });
+		}
+		return out;
+	});
 	const keep = () => async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) => update({ reset: false });
 </script>
 
@@ -79,19 +90,22 @@
 	<table>
 		<thead><tr><th>Type</th><th>Name</th><th>Dates</th><th class="num">Weekdays</th><th></th></tr></thead>
 		<tbody>
-			{#each data.school.closures as c (c.id)}
-				<tr class:past={c.end < data.today} class:editing={c.id === e?.id}>
-					<td>{CLOSURE_KIND_LABEL[c.kind] ?? c.kind}</td>
-					<td>{c.title}</td>
-					<td>{c.start === c.end ? fmtDate(c.start) : `${fmtDate(c.start)} to ${fmtDate(c.end)}`}{c.part && c.part !== 'full' ? ` (${PART_LABEL[c.part]})` : ''}</td>
-					<td class="num">{c.part && c.part !== 'full' ? 0.5 : weekdays(c.start, c.end)}</td>
-					<td>
-						<a href={`?edit=${c.id}`}>Edit</a>
-						<form method="POST" action="?/deleteClosure" class="inline" use:enhance>
-							<input type="hidden" name="id" value={c.id} /> <button class="link">Remove</button>
-						</form>
-					</td>
-				</tr>
+			{#each groups as g (g.year)}
+				<tr class="year"><th colspan="5">School year {ay(g.year)} <span class="muted small">(1 Sep {g.year} to 31 Aug {g.year + 1})</span></th></tr>
+				{#each g.closures as c (c.id)}
+					<tr class:past={c.end < data.today} class:editing={c.id === e?.id}>
+						<td>{CLOSURE_KIND_LABEL[c.kind] ?? c.kind}</td>
+						<td>{c.title}</td>
+						<td>{c.start === c.end ? fmtDate(c.start) : `${fmtDate(c.start)} to ${fmtDate(c.end)}`}{c.part && c.part !== 'full' ? ` (${PART_LABEL[c.part]})` : ''}</td>
+						<td class="num">{c.part && c.part !== 'full' ? 0.5 : weekdays(c.start, c.end)}</td>
+						<td>
+							<a href={`?edit=${c.id}`}>Edit</a>
+							<form method="POST" action="?/deleteClosure" class="inline" use:enhance>
+								<input type="hidden" name="id" value={c.id} /> <button class="link">Remove</button>
+							</form>
+						</td>
+					</tr>
+				{/each}
 			{:else}
 				<tr><td colspan="5" class="muted">No closures yet.</td></tr>
 			{/each}
@@ -175,4 +189,5 @@
 	tr.past td { color: var(--muted); }
 	tr.editing td { background: #d7eceb; }
 	tr.skipped td { opacity: 0.5; }
+	tr.year th { padding-top: 1rem; color: var(--ink); font-size: 0.95rem; border-bottom: 2px solid var(--line); }
 </style>
