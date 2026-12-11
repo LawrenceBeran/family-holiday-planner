@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import FormMessage from '#lib/components/FormMessage.svelte';
+	import TermBar from '#lib/components/TermBar.svelte';
 	import { CLOSURE_KIND_LABEL, PART_LABEL, fmtDate } from '#lib/format.ts';
 	import { academicYearOf, diffDays, easterSunday, missingTerms } from '@fhp/rules';
 	import type { CopyRow } from './+page.server.ts';
@@ -12,19 +13,25 @@
 	const et = $derived(data.editingTerm);
 	let start = $state('');
 	let termStart = $state('');
+	let termEnd = $state('');
 	let halfStart = $state('');
+	let halfEnd = $state('');
 	let termFormKey = $state(0);
 	$effect(() => {
 		start = data.editing?.start ?? '';
 		termStart = data.editingTerm?.start ?? '';
+		termEnd = data.editingTerm?.end ?? '';
 		halfStart = data.editingTerm?.halfTermStart ?? '';
+		halfEnd = data.editingTerm?.halfTermEnd ?? '';
 	});
 	// After a term is added, clear every date so the next one starts blank.
 	const addTerm = () => async ({ result, update }: { result: { type: string }; update: (o?: { reset?: boolean }) => Promise<void> }) => {
 		await update({ reset: false });
 		if (result.type === 'success') {
 			termStart = '';
+			termEnd = '';
 			halfStart = '';
+			halfEnd = '';
 			termFormKey++;
 		}
 	};
@@ -110,20 +117,30 @@
 <section class="panel" id="terms">
 	<h2 style="margin-top:0">{et ? `Edit ${et.title}` : 'Add a term'}</h2>
 	<FormMessage {form} name="term" />
+	<TermBar
+		terms={data.school.terms}
+		closures={data.school.closures}
+		editingId={et?.id ?? null}
+		today={data.today}
+		bind:start={termStart}
+		bind:end={termEnd}
+		bind:halfStart
+		bind:halfEnd
+	/>
 	{#key `${et?.id}-${termFormKey}`}
 		<form method="POST" action={et ? `?/saveTerm&term=${et.id}` : '?/saveTerm'} class="row" use:enhance={et ? undefined : addTerm}>
 			<input type="hidden" name="id" value={et?.id ?? ''} />
 			<div class="field"><label for="t-start">First day of term</label><input id="t-start" name="start" type="date" bind:value={termStart} required /></div>
-			<div class="field"><label for="t-end">Last day of term</label><input id="t-end" name="end" type="date" value={et?.end ?? ''} min={termStart} required /></div>
+			<div class="field"><label for="t-end">Last day of term</label><input id="t-end" name="end" type="date" bind:value={termEnd} min={termStart} required /></div>
 			<div class="field"><label for="t-hs">Half term: first day off</label><input id="t-hs" name="halfStart" type="date" bind:value={halfStart} min={termStart} /></div>
-			<div class="field"><label for="t-he">Half term: last day off</label><input id="t-he" name="halfEnd" type="date" value={et?.halfTermEnd ?? ''} min={halfStart || termStart} /></div>
+			<div class="field"><label for="t-he">Half term: last day off</label><input id="t-he" name="halfEnd" type="date" bind:value={halfEnd} min={halfStart || termStart} /></div>
 			<div class="field"><label for="t-title">Name (optional)</label><input id="t-title" name="title" type="text" value={et?.title ?? ''} placeholder="e.g. Autumn term" /></div>
 			<div class="field"><button>{et ? 'Save changes' : 'Add term'}</button></div>
 			{#if et}<div class="field"><a class="button secondary" href="?">Cancel</a></div>{/if}
 		</form>
 	{/key}
 	<p class="small muted">
-		Enter the term dates as the school publishes them. The holidays between terms and each half term are worked out for you and named automatically;
+		Draw the term on the bar or type its dates. Enter the term dates as the school publishes them. The holidays between terms and each half term are worked out for you and named automatically;
 		use Rename on a holiday to change its name. If the school publishes six shorter terms instead, enter each one and leave the half term blank.
 	</p>
 </section>

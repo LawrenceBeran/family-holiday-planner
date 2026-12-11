@@ -10,3 +10,4 @@ export * from './warnings.ts';
 export * from './closures.ts';
 export * from './terms.ts';
 export * from './workplace.ts';
+export * from './termbar.ts';
