@@ -142,7 +142,7 @@ export function coverage(input: CoverageInput): CoverDay[] {
     const freeByAdult = input.adults.map((a) => ({ name: a.name, free: adultFreeHalves(a, input, date) }));
     // Older children who can look after siblings, and the halves they are at home.
     const carers = input.children
-      .filter((c) => c.canCoverFrom && c.canCoverFrom <= date)
+      .filter((c) => c.canCoverFrom && c.canCoverFrom <= date && c.noCoverFrom && c.noCoverFrom <= date)
       .map((c) => ({ id: c.id, name: c.name, free: childHomeHalves(input, c.id, date) }));
     const children: ChildDayCover[] = [];
     for (const child of input.children) {

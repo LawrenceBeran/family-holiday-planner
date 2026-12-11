@@ -12,10 +12,22 @@
 	const et = $derived(data.editingTerm);
 	let start = $state('');
 	let termStart = $state('');
+	let halfStart = $state('');
+	let termFormKey = $state(0);
 	$effect(() => {
 		start = data.editing?.start ?? '';
 		termStart = data.editingTerm?.start ?? '';
+		halfStart = data.editingTerm?.halfTermStart ?? '';
 	});
+	// After a term is added, clear every date so the next one starts blank.
+	const addTerm = () => async ({ result, update }: { result: { type: string }; update: (o?: { reset?: boolean }) => Promise<void> }) => {
+		await update({ reset: false });
+		if (result.type === 'success') {
+			termStart = '';
+			halfStart = '';
+			termFormKey++;
+		}
+	};
 
 	// Copy preview rows, kept while the person edits them (and if saving fails).
 	type Row = CopyRow & { include: boolean };
@@ -67,12 +79,15 @@
 				return { type: 'closure', id: c.id!, start: c.start, end: c.end, title: c.title, kind: c.kind, part: c.part ?? 'full' };
 			})
 		].sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.type === 'term' ? -1 : 1));
-		const out: { year: number; items: Item[] }[] = [];
+		const out: { year: number; items: Item[]; daysOff: number }[] = [];
 		for (const it of items) {
 			const y = academicYearOf(it.start);
+			const off = it.type === 'term' ? 0 : it.type === 'closure' && it.part !== 'full' ? 0.5 : weekdays(it.start, it.end);
 			const last = out[out.length - 1];
-			if (last && last.year === y) last.items.push(it);
-			else out.push({ year: y, items: [it] });
+			if (last && last.year === y) {
+				last.items.push(it);
+				last.daysOff += off;
+			} else out.push({ year: y, items: [it], daysOff: off });
 		}
 		return out;
 	});
@@ -95,13 +110,13 @@
 <section class="panel" id="terms">
 	<h2 style="margin-top:0">{et ? `Edit ${et.title}` : 'Add a term'}</h2>
 	<FormMessage {form} name="term" />
-	{#key et?.id}
-		<form method="POST" action={et ? `?/saveTerm&term=${et.id}` : '?/saveTerm'} class="row" use:enhance={et ? undefined : keep}>
+	{#key `${et?.id}-${termFormKey}`}
+		<form method="POST" action={et ? `?/saveTerm&term=${et.id}` : '?/saveTerm'} class="row" use:enhance={et ? undefined : addTerm}>
 			<input type="hidden" name="id" value={et?.id ?? ''} />
 			<div class="field"><label for="t-start">First day of term</label><input id="t-start" name="start" type="date" bind:value={termStart} required /></div>
 			<div class="field"><label for="t-end">Last day of term</label><input id="t-end" name="end" type="date" value={et?.end ?? ''} min={termStart} required /></div>
-			<div class="field"><label for="t-hs">Half term: first day off</label><input id="t-hs" name="halfStart" type="date" value={et?.halfTermStart ?? ''} min={termStart} /></div>
-			<div class="field"><label for="t-he">Half term: last day off</label><input id="t-he" name="halfEnd" type="date" value={et?.halfTermEnd ?? ''} min={termStart} /></div>
+			<div class="field"><label for="t-hs">Half term: first day off</label><input id="t-hs" name="halfStart" type="date" bind:value={halfStart} min={termStart} /></div>
+			<div class="field"><label for="t-he">Half term: last day off</label><input id="t-he" name="halfEnd" type="date" value={et?.halfTermEnd ?? ''} min={halfStart || termStart} /></div>
 			<div class="field"><label for="t-title">Name (optional)</label><input id="t-title" name="title" type="text" value={et?.title ?? ''} placeholder="e.g. Autumn term" /></div>
 			<div class="field"><button>{et ? 'Save changes' : 'Add term'}</button></div>
 			{#if et}<div class="field"><a class="button secondary" href="?">Cancel</a></div>{/if}
@@ -154,7 +169,11 @@
 		<thead><tr><th>Type</th><th>Name</th><th>Dates</th><th class="num">Weekdays off</th><th></th></tr></thead>
 		<tbody>
 			{#each groups as g (g.year)}
-				<tr class="year"><th colspan="5">School year {ay(g.year)} <span class="muted small">(1 Sep {g.year} to 31 Aug {g.year + 1})</span></th></tr>
+				<tr class="year">
+					<th colspan="3">School year {ay(g.year)} <span class="muted small">(1 Sep {g.year} to 31 Aug {g.year + 1})</span></th>
+					<th class="num">{g.daysOff} <span class="muted small">in total</span></th>
+					<th></th>
+				</tr>
 				{#each g.items as it (it.type + it.id)}
 					<tr class:past={it.end < data.today} class:term={it.type === 'term'} class:editing={it.id === e?.id || it.id === et?.id}>
 						{#if it.type === 'term'}
@@ -198,7 +217,8 @@
 	{/each}
 	{#if data.school.terms.length}
 		{@const last = data.school.terms[data.school.terms.length - 1]!}
-		<p class="small muted">Holidays are known up to the last term entered, which ends on {fmtDate(last.end)}. Add the next term so the holiday after it is counted.</p>
+		<p class="small muted">Totals count weekdays off in each school year: holidays, half terms and other days off. Bank holidays in term time are not included.</p>
+	<p class="small muted">Holidays are known up to the last term entered, which ends on {fmtDate(last.end)}. Add the next term so the holiday after it is counted.</p>
 	{/if}
 </section>
 

@@ -27,6 +27,8 @@ export const actions: Actions = {
 			const noCoverFrom = bool(fd, 'noCover') ? optDate(fd, 'noCoverFrom') ?? todayUK() : null;
 			const canCoverFrom = bool(fd, 'canCover') ? optDate(fd, 'canCoverFrom') ?? todayUK() : null;
 			if ((noCoverFrom && noCoverFrom < dob) || (canCoverFrom && canCoverFrom < dob)) throw new FormError('A cover date is before the date of birth.');
+			if (canCoverFrom && (!noCoverFrom || canCoverFrom < noCoverFrom))
+				throw new FormError('A child can only look after brothers and sisters from a date on which they can also be at home without an adult.');
 			savePerson({
 				id: params.id,
 				role: 'child',

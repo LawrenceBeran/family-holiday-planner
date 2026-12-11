@@ -143,6 +143,9 @@ describe('coverage', () => {
     // Before the date, Alex gives no cover.
     const earlier = coverage(input({ children: [child({ id: 'c1', name: 'Sam' }), { ...alex, canCoverFrom: '2027-07-01' }] }));
     expect(earlier.find((d) => d.date === '2027-06-02')!.children.find((c) => c.childId === 'c1')!.status).toBe('gap');
+    // A child who still needs cover themselves cannot cover anyone else.
+    const notAlone = coverage(input({ children: [child({ id: 'c1', name: 'Sam' }), { ...alex, noCoverFrom: null }] }));
+    expect(notAlone.find((d) => d.date === '2027-06-02')!.children.find((c) => c.childId === 'c1')!.status).toBe('gap');
   });
 
   it('stops needing cover for a child from the date they can be home alone', () => {
