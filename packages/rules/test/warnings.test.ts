@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { annualSummary, annualWarnings, leaveYearStarting, overlapWarnings, sortWarnings, termTimeWarnings, weekdaysPattern, type FamilyEvent } from '../src/index.ts';
+import { annualSummary, annualWarnings, employmentGapWarnings, leaveYearStarting, overlapWarnings, sortWarnings, termTimeWarnings, weekdaysPattern, type FamilyEvent } from '../src/index.ts';
 import { EW, booking, child, employment } from './fixtures.ts';
 
 const ctx = {
@@ -75,5 +75,14 @@ describe('overlaps and sorting', () => {
       { code: 'c', severity: 'warning', message: '' }
     ]);
     expect(sorted.map((w) => w.code)).toEqual(['b', 'c', 'a']);
+  });
+});
+
+describe('employment gaps', () => {
+  it('flags a last job with an end date, but not one that ended in the past', () => {
+    const emp = (endDate: string | null) => [employment({ id: 'e1', personId: 'a1', endDate })];
+    expect(employmentGapWarnings([{ id: 'a1', name: 'Pat' }], emp('2027-03-31'), '2026-12-11').map((w) => w.code)).toEqual(['no-next-job']);
+    expect(employmentGapWarnings([{ id: 'a1', name: 'Pat' }], emp('2026-03-31'), '2026-12-11')).toEqual([]);
+    expect(employmentGapWarnings([{ id: 'a1', name: 'Pat' }], emp(null), '2026-12-11')).toEqual([]);
   });
 });

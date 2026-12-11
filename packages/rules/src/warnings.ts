@@ -2,7 +2,7 @@ import { diffDays, eachDay, type ISODate } from './dates.ts';
 import { overlappingBookings } from './bookings.ts';
 import type { AnnualSummary } from './annual.ts';
 import { schoolDay, type CoverageInput } from './coverage.ts';
-import type { Booking, Child, Division, Enrolment, FamilyEvent, RuleWarning } from './types.ts';
+import type { Booking, Child, Division, Employment, Enrolment, FamilyEvent, RuleWarning } from './types.ts';
 
 /** Days before expiry at which unused carry-over is flagged. */
 export const CARRY_OVER_WARNING_DAYS = 60;
@@ -107,6 +107,29 @@ export function enrolmentWarnings(children: readonly Child[], enrolments: readon
         childId: c.id,
         date: last.to,
         message: `${c.name} leaves ${schoolNames[last.schoolId] ?? 'school'} on ${last.to} with no next school entered, so later days are not checked for cover.`
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * An adult who is not employed on a date is free to give cover (between jobs,
+ * before the first or after the last). Flag a last job that has an end date,
+ * so an unentered next job does not silently count as cover.
+ */
+export function employmentGapWarnings(adults: readonly { id: string; name: string }[], employments: readonly Employment[], today: ISODate): RuleWarning[] {
+  const out: RuleWarning[] = [];
+  for (const a of adults) {
+    const own = employments.filter((e) => e.personId === a.id).sort((x, y) => (x.startDate < y.startDate ? -1 : 1));
+    const last = own[own.length - 1];
+    if (last?.endDate && last.endDate >= today) {
+      out.push({
+        code: 'no-next-job',
+        severity: 'info',
+        personId: a.id,
+        date: last.endDate,
+        message: `${a.name} leaves ${last.employer} on ${last.endDate} with no next job entered, so from then on ${a.name} counts as free to cover school holidays.`
       });
     }
   }

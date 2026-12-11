@@ -19,6 +19,7 @@ import {
 	schoolDay,
 	sortWarnings,
 	enrolmentWarnings,
+	employmentGapWarnings,
 	suggestedCarryOver,
 	termOn,
 	termTimeWarnings,
@@ -123,6 +124,7 @@ export function allWarnings(h: Household, positions: AdultPosition[], today: ISO
 	out.push(...overlapWarnings(h.bookings, names));
 	const upcomingEvents = h.events.filter((e) => e.end >= today);
 	out.push(...termTimeWarnings(upcomingEvents, h.children, coverageInput(h, today, today)));
+	out.push(...employmentGapWarnings(h.adults, h.employments, today));
 	out.push(...enrolmentWarnings(h.children, h.enrolments, Object.fromEntries(h.schools.map((s) => [s.id, s.name]))));
 	return sortWarnings(out);
 }
