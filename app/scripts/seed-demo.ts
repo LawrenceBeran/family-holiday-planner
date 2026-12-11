@@ -89,18 +89,18 @@ const vale = saveSchool({ name: 'Vale School (example, independent)', url: null 
 const closures: [string, string, string, string, string][] = [
 	[hill, '2026-12-21', '2027-01-01', 'holiday', 'Christmas holiday'],
 	[hill, '2027-01-04', '2027-01-04', 'inset', 'INSET day'],
-	[hill, '2027-02-15', '2027-02-19', 'half-term', 'February half term'],
+	[hill, '2027-02-15', '2027-02-19', 'holiday', 'February half term'],
 	[hill, '2027-03-29', '2027-04-09', 'holiday', 'Easter holiday'],
-	[hill, '2027-05-31', '2027-06-04', 'half-term', 'May half term'],
+	[hill, '2027-05-31', '2027-06-04', 'holiday', 'May half term'],
 	[hill, '2027-06-07', '2027-06-07', 'inset', 'INSET day'],
 	[hill, '2027-07-22', '2027-09-02', 'holiday', 'Summer holiday'],
-	[hill, '2027-10-25', '2027-10-29', 'half-term', 'October half term'],
+	[hill, '2027-10-25', '2027-10-29', 'holiday', 'October half term'],
 	[vale, '2026-12-12', '2027-01-06', 'holiday', 'Christmas holiday'],
-	[vale, '2027-02-12', '2027-02-21', 'half-term', 'February half term'],
+	[vale, '2027-02-12', '2027-02-21', 'holiday', 'February half term'],
 	[vale, '2027-03-20', '2027-04-13', 'holiday', 'Easter holiday'],
-	[vale, '2027-05-28', '2027-06-06', 'half-term', 'May half term'],
+	[vale, '2027-05-28', '2027-06-06', 'holiday', 'May half term'],
 	[vale, '2027-07-03', '2027-09-06', 'holiday', 'Summer holiday'],
-	[vale, '2027-10-16', '2027-11-01', 'half-term', 'October half term']
+	[vale, '2027-10-16', '2027-11-01', 'holiday', 'October half term']
 ];
 for (const [school, start, end, kind, title] of closures) saveClosure(school, { start, end, kind: kind as 'holiday', title });
 

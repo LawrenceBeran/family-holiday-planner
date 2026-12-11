@@ -291,24 +291,6 @@ export function deleteClosure(id: string): void {
 	getDb().prepare('DELETE FROM closures WHERE id = ?').run(id);
 }
 
-/** Copies a school's closures in a date range forward by a whole number of days (for "copy last year"). */
-export function copyClosures(schoolId: string, from: string, to: string, shiftDays: number, shift: (d: string, n: number) => string): number {
-	const rows = all('SELECT * FROM closures WHERE school_id = ? AND start_date >= ? AND start_date <= ?', schoolId, from, to);
-	const tx = getDb().transaction(() => {
-		for (const r of rows) {
-			saveClosure(schoolId, {
-				start: shift(String(r.start_date), shiftDays),
-				end: shift(String(r.end_date), shiftDays),
-				kind: r.kind as Closure['kind'],
-				title: String(r.title),
-				part: r.part as Closure['part']
-			});
-		}
-	});
-	tx();
-	return rows.length;
-}
-
 export function saveEnrolment(e: Omit<Enrolment, 'id'> & { id?: string }): void {
 	getDb()
 		.prepare(

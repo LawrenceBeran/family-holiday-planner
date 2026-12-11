@@ -96,7 +96,9 @@ const MIGRATIONS: string[] = [
 		title TEXT NOT NULL,
 		PRIMARY KEY (division, date)
 	);
-	`
+	`,
+	// v2: "Holiday" and "Half term" were labels only; merge them into one type.
+	`UPDATE closures SET kind = 'holiday' WHERE kind = 'half-term';`
 ];
 
 export function migrate(db: DB): void {

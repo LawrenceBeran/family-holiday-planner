@@ -32,7 +32,7 @@ function household() {
 		parentalWeeksPerYearCap: 4
 	});
 	const school = saveSchool({ name: 'Hill', url: null });
-	saveClosure(school, { start: '2027-05-31', end: '2027-06-04', kind: 'half-term', title: 'May half term' });
+	saveClosure(school, { start: '2027-05-31', end: '2027-06-04', kind: 'holiday', title: 'May half term' });
 	saveEnrolment({ childId: child, schoolId: school, from: '2020-09-01', to: null, attendance: weekdaysPattern() });
 	return { adult, child };
 }

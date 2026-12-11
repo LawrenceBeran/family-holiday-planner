@@ -7,3 +7,4 @@ export * from './annual.ts';
 export * from './parental.ts';
 export * from './coverage.ts';
 export * from './warnings.ts';
+export * from './closures.ts';

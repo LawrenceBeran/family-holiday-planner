@@ -62,8 +62,7 @@ export const EVENT_KIND_LABEL: Record<string, string> = {
 };
 
 export const CLOSURE_KIND_LABEL: Record<string, string> = {
-	holiday: 'Holiday',
-	'half-term': 'Half term',
+	holiday: 'School holiday',
 	inset: 'INSET day',
 	exam: 'Exam leave',
 	other: 'Other closure'

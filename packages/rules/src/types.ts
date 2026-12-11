@@ -122,7 +122,7 @@ export interface Child {
   disabilityAward: boolean;
 }
 
-export type ClosureKind = 'holiday' | 'half-term' | 'inset' | 'exam' | 'other';
+export type ClosureKind = 'holiday' | 'inset' | 'exam' | 'other';
 
 export interface Closure {
   id?: string;

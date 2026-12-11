@@ -2,6 +2,7 @@ import { redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { DIVISIONS, deleteCoverPerson, deletePerson, getSetting, loadHousehold, saveCoverPerson, savePerson, setSetting } from '#lib/server/repo.ts';
 import { refreshBankHolidays } from '#lib/server/bankHolidays.ts';
+import { todayUK } from '#lib/server/calc.ts';
 import { FormError, handle, oneOf, optDate, text } from '#lib/server/forms.ts';
 
 export const load: PageServerLoad = () => {
@@ -19,7 +20,8 @@ export const load: PageServerLoad = () => {
 		schools: h.schools.map((s) => ({ id: s.id, name: s.name })),
 		bankHolidayYears: [...years.entries()],
 		bankHolidaySource: getSetting('bank_holidays_source'),
-		bankHolidayError: getSetting('bank_holidays_last_error')
+		bankHolidayError: getSetting('bank_holidays_last_error'),
+		today: todayUK()
 	};
 };
 
@@ -38,6 +40,7 @@ export const actions: Actions = {
 			const name = text(fd, 'name', { required: true, max: 60 });
 			const dob = optDate(fd, 'dateOfBirth');
 			if (role === 'child' && !dob) throw new FormError('A child needs a date of birth (it sets their parental leave years).');
+			if (dob && dob > todayUK()) throw new FormError('A date of birth cannot be in the future.');
 			const id = savePerson({ name, role, dateOfBirth: dob, disabilityAward: false });
 			redirect(303, `/setup/${role}/${id}`);
 		}),

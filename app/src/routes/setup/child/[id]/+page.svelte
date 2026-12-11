@@ -31,7 +31,7 @@
 	<form method="POST" action="?/save" use:enhance={() => async ({ update }) => update({ reset: false })}>
 		<div class="row">
 			<div class="field"><label for="name">Name</label><input id="name" name="name" type="text" value={data.child.name} required /></div>
-			<div class="field"><label for="dob">Date of birth</label><input id="dob" name="dateOfBirth" type="date" value={data.child.dateOfBirth} required /></div>
+			<div class="field"><label for="dob">Date of birth</label><input id="dob" name="dateOfBirth" type="date" value={data.child.dateOfBirth} max={data.today} required /></div>
 			<div class="field"><label for="colour">Colour</label><input id="colour" name="colour" type="color" value={data.child.colour} /></div>
 		</div>
 		<div class="field">

@@ -54,6 +54,7 @@
 				{#each s.carriedBuckets.filter((b) => !b.expired && b.unused > 0) as b (b.adjustmentId)}
 					<p class="small"><span class="badge warning">Carry-over</span> {fmtNum(b.unused)} carried days still to book by {fmtDate(b.expiry)}.</p>
 				{/each}
+				<p class="small"><a href={`/setup/adult/${p.personId}#adjustments`}>Add carried forward or bought days</a></p>
 				{#if s.bookedByStatus.planned}
 					<p class="small muted">{fmtNum(s.bookedByStatus.planned)} of the booked days are still only planned.</p>
 				{/if}

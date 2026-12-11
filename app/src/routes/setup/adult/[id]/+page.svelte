@@ -64,8 +64,9 @@
 	{/if}
 </section>
 
-<section class="panel">
+<section class="panel" id="adjustments">
 	<h2 style="margin-top:0">Carried forward, bought and adjusted days</h2>
+	<p class="small muted">Bought (FxH) days and carried forward (CFw) days are added here, per leave year.</p>
 	<FormMessage {form} name="adjustment" />
 	{#if data.suggestion && data.suggestion.days !== null}
 		<p class="small muted">

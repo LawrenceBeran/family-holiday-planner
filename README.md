@@ -1,6 +1,6 @@
 # Family Holiday Planner
 
-Last updated: 9 December 2026
+Last updated: 11 December 2026
 
 A self-hosted web app for a household to plan its holidays in one place. It tracks each adult's annual leave, carried-forward days, bought (flexible) holiday and UK unpaid parental leave, alongside each child's school closures. It answers two questions: how much leave each adult has left, and which school closure days still have nobody covering them.
 
@@ -17,7 +17,7 @@ Design spec: https://claude.ai/artifact/M9fi5yiejyCAZMBpKSzzwG
 | School cover | Every weekday a child is out of school, half day by half day, with who is home. Add cover from a saved list (grandparents, clubs) or free text. |
 | Leave | All bookings with the days or weeks each uses, and booking checks. |
 | Events | Trips, clubs and exams. A child away on a trip needs no cover; an adult on the same trip covers them; an adult at a "no cover" event cannot. Family trips in term time are flagged with the penalty notice rules. |
-| Schools | Each school's closures (holidays, half terms, INSET days, half-day closures), with "copy last year" to start the next one. |
+| Schools | Each school's closures (school holidays including half terms, INSET days, half-day closures), checked for overlaps and editable. Copy a year forward 52 weeks, or copy another school's year, and check every date before it is saved. |
 | Setup | Household, adults and their employment, children and their schools, saved cover, bank holiday refresh. |
 
 ## Rules applied

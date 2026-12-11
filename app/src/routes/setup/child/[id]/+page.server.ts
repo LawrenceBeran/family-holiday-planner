@@ -22,11 +22,13 @@ export const actions: Actions = {
 	save: ({ request, params }) =>
 		handle('child', async () => {
 			const fd = await request.formData();
+			const dob = date(fd, 'dateOfBirth');
+			if (dob > todayUK()) throw new FormError('A date of birth cannot be in the future.');
 			savePerson({
 				id: params.id,
 				role: 'child',
 				name: text(fd, 'name', { required: true, max: 60 }),
-				dateOfBirth: date(fd, 'dateOfBirth'),
+				dateOfBirth: dob,
 				disabilityAward: bool(fd, 'disabilityAward'),
 				colour: text(fd, 'colour') || undefined
 			});

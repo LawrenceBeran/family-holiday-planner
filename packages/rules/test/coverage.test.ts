@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { adultFreeHalves, coverage, gapRanges, schoolDay, weekdaysPattern, type CoverageInput, type Enrolment, type School } from '../src/index.ts';
 import { EW, MON_TO_WED, booking, child, employment } from './fixtures.ts';
 
-const school1: School = { id: 's1', name: 'Hill Primary', closures: [{ start: '2027-05-31', end: '2027-06-04', kind: 'half-term', title: 'May half term' }] };
+const school1: School = { id: 's1', name: 'Hill Primary', closures: [{ start: '2027-05-31', end: '2027-06-04', kind: 'holiday', title: 'May half term' }] };
 const school2: School = { id: 's2', name: 'Vale College', closures: [{ start: '2027-06-02', end: '2027-06-02', kind: 'inset', title: 'INSET day' }] };
 
 function enrol(childId: string, schoolId: string, over: Partial<Enrolment> = {}): Enrolment {

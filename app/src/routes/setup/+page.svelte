@@ -103,7 +103,7 @@
 			<select id="role" name="role"><option value="adult">Adult</option><option value="child">Child</option></select>
 		</div>
 		<div class="field"><label for="pname">Name</label><input id="pname" name="name" type="text" required /></div>
-		<div class="field"><label for="dob">Date of birth (children)</label><input id="dob" name="dateOfBirth" type="date" /></div>
+		<div class="field"><label for="dob">Date of birth (children)</label><input id="dob" name="dateOfBirth" type="date" max={data.today} /></div>
 		<div class="field"><button>Add</button></div>
 	</form>
 </section>
