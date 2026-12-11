@@ -43,6 +43,16 @@
 			<label for="personId">Who</label>
 			<select id="personId" name="personId" bind:value={personId}>{#each adults as a (a.id)}<option value={a.id}>{a.name}</option>{/each}</select>
 		</div>
+		{#if !b && adults.length > 1}
+			<div class="field">
+				<span class="label">Also book for</span>
+				<div class="row checks">
+					{#each adults.filter((a) => a.id !== personId) as a (a.id)}
+						<label class="check"><input type="checkbox" name="alsoFor" value={a.id} /> {a.name}</label>
+					{/each}
+				</div>
+			</div>
+		{/if}
 		<div class="field">
 			<label for="type">Type</label>
 			<select id="type" name="type" bind:value={type}>{#each Object.entries(TYPE_LABEL) as [v, t] (v)}<option value={v}>{t}</option>{/each}</select>
@@ -81,3 +91,8 @@
 	<button>{b ? 'Save changes' : 'Book'}</button>
 	{#if b}<a class="button secondary" href="/bookings">Cancel</a>{/if}
 </form>
+
+<style>
+	.label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.25rem; }
+	.checks { gap: 0.8rem; align-items: center; min-height: 2.2rem; }
+</style>
