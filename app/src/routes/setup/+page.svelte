@@ -138,3 +138,24 @@
 		<div class="field"><button>Add</button></div>
 	</form>
 </section>
+
+<section class="panel">
+	<h2 style="margin-top:0">Backup and restore</h2>
+	<FormMessage {form} name="backup" />
+	<p class="small">
+		A backup is one file holding everything: household settings, people, patterns, bookings, schools, terms and cover. Use it to keep a copy, or to move
+		your data to another install, such as from a test copy to your server.
+	</p>
+	<p><a class="button secondary" href="/setup/backup" data-sveltekit-reload download>Download backup</a></p>
+	<form method="POST" action="?/restore" enctype="multipart/form-data" class="row">
+		<div class="field"><label for="rfile">Restore from a backup file</label><input id="rfile" name="file" type="file" accept=".db,.sqlite,.sqlite3" required /></div>
+		<div class="field">
+			<label><input type="checkbox" name="confirm" required /> Replace all current data</label>
+		</div>
+		<div class="field"><button>Restore</button></div>
+	</form>
+	<p class="small muted">
+		Restoring replaces everything here. The data it replaces is saved first as a file in the data folder. The
+		year planner's weekday alignment is kept per browser, not in the backup.
+	</p>
+</section>

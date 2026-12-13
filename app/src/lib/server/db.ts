@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 type DB = Database.Database;
@@ -155,10 +155,64 @@ export function openDb(file: string): DB {
 
 let instance: DB | null = null;
 
+export function databasePath(): string {
+	return resolve(process.env.DATABASE_PATH ?? 'data/planner.db');
+}
+
 /** The app database, opened lazily so builds never touch it. */
 export function getDb(): DB {
-	if (!instance) instance = openDb(process.env.DATABASE_PATH ?? 'data/planner.db');
+	if (!instance) instance = openDb(databasePath());
 	return instance;
+}
+
+/** A consistent copy of the live database, safe while the app is in use. */
+export async function backupDb(dest: string): Promise<void> {
+	await getDb().backup(dest);
+}
+
+const REQUIRED_TABLES = ['settings', 'people', 'bookings', 'schools'];
+
+/**
+ * Checks that a file is a planner database this version can open.
+ * Returns an error message, or null when it is fine.
+ */
+export function checkBackup(file: string): string | null {
+	let db: DB | null = null;
+	try {
+		db = new Database(file, { readonly: true, fileMustExist: true });
+		const version = db.pragma('user_version', { simple: true }) as number;
+		if (version > MIGRATIONS.length) return 'That backup comes from a newer version of the planner. Update this install first.';
+		const tables = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name));
+		if (version < 1 || !REQUIRED_TABLES.every((t) => tables.has(t))) return 'That file is not a holiday planner backup.';
+		const ok = db.pragma('integrity_check', { simple: true });
+		if (ok !== 'ok') return 'That backup is damaged (SQLite integrity check failed).';
+		return null;
+	} catch {
+		return 'That file is not a holiday planner backup.';
+	} finally {
+		db?.close();
+	}
+}
+
+/**
+ * Replaces the live database with a checked backup file. The current data is
+ * saved next to it first; returns that file's path.
+ */
+export async function restoreDb(file: string, now = new Date()): Promise<string> {
+	const live = databasePath();
+	const stamp = now.toISOString().replace(/[:T]/g, '-').slice(0, 16);
+	const saved = live.replace(/\.db$/, '') + `-before-restore-${stamp}.db`;
+	await backupDb(saved);
+	// Keep this install's login key so people already logged in here stay logged in.
+	const key = getDb().prepare("SELECT value FROM settings WHERE key = 'session_secret'").get() as { value: string } | undefined;
+	instance?.close();
+	instance = null;
+	for (const f of [live, live + '-wal', live + '-shm']) rmSync(f, { force: true });
+	copyFileSync(file, live);
+	const db = getDb();
+	if (key) db.prepare("INSERT INTO settings (key, value) VALUES ('session_secret', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key.value);
+	else db.prepare("DELETE FROM settings WHERE key = 'session_secret'").run();
+	return saved;
 }
 
 /** For tests. */

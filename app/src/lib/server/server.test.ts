@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { weekdaysPattern } from '@fhp/rules';
-import { openDb, setDb } from './db.ts';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import Database from 'better-sqlite3';
+import { backupDb, checkBackup, getDb, openDb, restoreDb, setDb } from './db.ts';
 import { applyFeed, ensureBankHolidays } from './bankHolidays.ts';
 import { loadHousehold, saveBooking, saveClosure, saveEmployment, saveEnrolment, savePerson, saveSchool, saveTerm } from './repo.ts';
 import { adultPositions, allWarnings, coverDays, plannerYear } from './calc.ts';
@@ -149,5 +153,63 @@ describe('auth', () => {
 		expect(checkPassword('wrong')).toBe(false);
 		delete process.env.APP_PASSWORD;
 		expect(checkPassword('')).toBe(false);
+	});
+});
+
+describe('backup and restore', () => {
+	it('restores a backup over changed data and keeps the replaced data', async () => {
+		const dir = mkdtempSync(join(tmpdir(), 'fhp-test-'));
+		const old = process.env.DATABASE_PATH;
+		process.env.DATABASE_PATH = join(dir, 'planner.db');
+		try {
+			setDb(openDb(process.env.DATABASE_PATH));
+			ensureBankHolidays();
+			household();
+			const backup = join(dir, 'copy.db');
+			await backupDb(backup);
+			expect(checkBackup(backup)).toBeNull();
+
+			savePerson({ name: 'Extra', role: 'adult', dateOfBirth: null, disabilityAward: false });
+			expect(loadHousehold().adults.map((a) => a.name)).toContain('Extra');
+
+			const session = createSession();
+			const copy = new Database(backup);
+			copy.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('session_secret', 'from-elsewhere')").run();
+			copy.close();
+
+			await restoreDb(backup, new Date('2026-12-13T10:00:00Z'));
+			expect(loadHousehold().adults.map((a) => a.name)).toEqual(['Pat']);
+			expect(validSession(session)).toBe(true);
+			expect(readdirSync(dir)).toContain('planner-before-restore-2026-12-13-10-00.db');
+			getDb().close();
+		} finally {
+			if (old === undefined) delete process.env.DATABASE_PATH;
+			else process.env.DATABASE_PATH = old;
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it('rejects files that are not planner backups', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'fhp-test-'));
+		try {
+			const junk = join(dir, 'junk.db');
+			writeFileSync(junk, 'not a database');
+			expect(checkBackup(junk)).toMatch(/not a holiday planner backup/);
+
+			const other = join(dir, 'other.db');
+			const o = new Database(other);
+			o.exec('CREATE TABLE x (y)');
+			o.pragma('user_version = 1');
+			o.close();
+			expect(checkBackup(other)).toMatch(/not a holiday planner backup/);
+
+			const newer = join(dir, 'newer.db');
+			const n = openDb(newer);
+			n.pragma('user_version = 999');
+			n.close();
+			expect(checkBackup(newer)).toMatch(/newer version/);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });
