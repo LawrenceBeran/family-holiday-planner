@@ -1,0 +1,23 @@
+# Family holiday planner: Portainer stack (Stacks > Add stack > Web editor), or
+#   docker compose -f portainer-stack.yml --env-file stack.env up -d
+# Set the variables below in Portainer's "Environment variables" section.
+# The data folder must exist and be writable by PUID:PGID before the first start:
+#   sudo mkdir -p /srv/holiday-planner && sudo chown 1000:1000 /srv/holiday-planner
+services:
+  planner:
+    image: ghcr.io/lawrenceberan/family-holiday-planner:${IMAGE_TAG:-latest}
+    container_name: family-holiday-planner
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD}
+      # The exact address you open the app at, e.g. http://homeserver:3000 or https://planner.example.org
+      ORIGIN: ${ORIGIN:?Set ORIGIN}
+      # Behind a reverse proxy, set ADDRESS_HEADER=X-Forwarded-For and XFF_DEPTH=1 so login throttling sees real clients.
+      ADDRESS_HEADER: ${ADDRESS_HEADER:-}
+      XFF_DEPTH: ${XFF_DEPTH:-1}
+    volumes:
+      # Host folder holding planner.db and any backups.
+      - ${DATA_DIR:-/srv/holiday-planner}:/data

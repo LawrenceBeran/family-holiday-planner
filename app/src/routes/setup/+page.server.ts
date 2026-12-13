@@ -1,7 +1,11 @@
 import { redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { DIVISIONS, deleteCoverPerson, deletePerson, getSetting, loadHousehold, saveCoverPerson, savePerson, setSetting } from '#lib/server/repo.ts';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import { refreshBankHolidays } from '#lib/server/bankHolidays.ts';
+import { checkBackup, restoreDb } from '#lib/server/db.ts';
 import { todayUK } from '#lib/server/calc.ts';
 import { FormError, handle, oneOf, optDate, text } from '#lib/server/forms.ts';
 
@@ -63,6 +67,24 @@ export const actions: Actions = {
 			const fd = await request.formData();
 			deleteCoverPerson(text(fd, 'id', { required: true }));
 			return { form: 'cover', message: 'Removed.' };
+		}),
+	restore: ({ request }) =>
+		handle('backup', async () => {
+			const fd = await request.formData();
+			const file = fd.get('file');
+			if (!(file instanceof File) || file.size === 0) throw new FormError('Choose a backup file to restore.');
+			if (!fd.get('confirm')) throw new FormError('Tick the box to confirm that all current data will be replaced.');
+			const dir = mkdtempSync(join(tmpdir(), 'planner-restore-'));
+			try {
+				const tmp = join(dir, 'upload.db');
+				writeFileSync(tmp, Buffer.from(await file.arrayBuffer()));
+				const problem = checkBackup(tmp);
+				if (problem) throw new FormError(problem);
+				const saved = await restoreDb(tmp);
+				return { form: 'backup', message: `Restored. The data it replaced was saved as ${basename(saved)} in the data folder.` };
+			} finally {
+				rmSync(dir, { recursive: true, force: true });
+			}
 		}),
 	refreshBankHolidays: () =>
 		handle('bh', async () => {

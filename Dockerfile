@@ -16,9 +16,13 @@ RUN npm test && npm run build
 
 # Runtime stage: the built server plus the one native dependency.
 FROM node:24-bookworm-slim
+LABEL org.opencontainers.image.title="Family holiday planner" \
+      org.opencontainers.image.source="https://github.com/LawrenceBeran/family-holiday-planner"
+# BODY_SIZE_LIMIT lets a backup file larger than the default 512 KB be uploaded on the restore form.
 ENV NODE_ENV=production \
     PORT=3000 \
-    DATABASE_PATH=/data/planner.db
+    DATABASE_PATH=/data/planner.db \
+    BODY_SIZE_LIMIT=64M
 WORKDIR /app
 COPY --from=build /src/app/build ./build
 COPY --from=build /src/app/scripts/backup.mjs ./scripts/backup.mjs

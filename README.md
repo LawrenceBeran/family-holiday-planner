@@ -38,7 +38,38 @@ Assumptions that are inference rather than settled law (flagged in the code too)
 - A week that straddles a child's birthday is split across the two child-years by weekdays (for example 0.4 and 0.6).
 - A 29 February birthday falls on 1 March in non-leap years.
 
-## Run it with Docker
+## Install on a home server (Portainer or plain Docker)
+
+Every push to `main` publishes an image to GitHub Container Registry as `ghcr.io/lawrenceberan/family-holiday-planner`, tagged `latest`, the version (for example `0.3.0`) and `sha-<commit>`, for amd64 and arm64. The repository is private, so the image is too: before the first pull, add `ghcr.io` as a registry with your GitHub username and a personal access token (classic) with only the `read:packages` scope. In Portainer that is Registries > Add registry > Custom registry; with plain Docker it is `docker login ghcr.io`.
+
+1. Create the data folder and give it to the user the container runs as (1000:1000 unless you change `PUID` and `PGID`): `sudo mkdir -p /srv/holiday-planner && sudo chown 1000:1000 /srv/holiday-planner`
+2. In Portainer, Stacks > Add stack > Web editor, paste [`deploy/portainer-stack.yml`](deploy/portainer-stack.yml) and set the environment variables below (see [`deploy/stack.env.example`](deploy/stack.env.example)). Deploy.
+3. Open the app at the `ORIGIN` address and log in with `APP_PASSWORD`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `APP_PASSWORD` | required | Household login password. |
+| `ORIGIN` | required | The exact address you open the app at, such as `http://homeserver:3000`. Form posts from any other address are rejected. |
+| `DATA_DIR` | `/srv/holiday-planner` | Host folder for `planner.db` and the copies made before a restore. |
+| `HOST_PORT` | `3000` | Port on the server. |
+| `PUID`, `PGID` | `1000` | User and group the app runs as; must own `DATA_DIR`. |
+| `IMAGE_TAG` | `latest` | Pin a version such as `0.3.0` to update only when you choose. |
+
+Without Portainer, run the same file with `docker compose -f deploy/portainer-stack.yml --env-file stack.env up -d`, or as a single container:
+
+```
+docker run -d --name family-holiday-planner --restart unless-stopped --user 1000:1000 -p 3000:3000 -e APP_PASSWORD=change-me -e ORIGIN=http://homeserver:3000 -v /srv/holiday-planner:/data ghcr.io/lawrenceberan/family-holiday-planner:latest
+```
+
+To update, pull the new image and recreate the container (Portainer: the stack's Update button with "Re-pull image" on). The database migrates itself on start.
+
+### Move your data from another install
+
+Setup > Backup and restore has **Download backup**, a single file with everything: household settings, people, working patterns, allowances, bookings, schools, terms and cover. On the new install, choose that file under **Restore from a backup file**, tick the box and press Restore. The data it replaces is saved first in the data folder as `planner-before-restore-<date>.db`, and you stay logged in. The year planner's weekday alignment is stored per browser, so tick it again there.
+
+If the old install predates the Download button, copy its database instead: stop it, then run `node scripts/backup.mjs planner-copy.db` from its `app` folder (with `DATABASE_PATH` set if you used one), and restore `planner-copy.db` as above. Copying `planner.db` into an empty `DATA_DIR` before the first start also works, as long as the old app was stopped and the file is owned by `PUID:PGID`.
+
+## Build and run it with Docker
 
 ```
 cp .env.example .env
@@ -54,7 +85,7 @@ The page footer and `/healthz` show the version, commit and build date. Docker c
 
 Data lives in the `planner-data` volume as one SQLite file. The app needs outbound HTTPS to `www.gov.uk` to refresh bank holidays weekly; without it, it uses the snapshot bundled in the image (2025 to 2029).
 
-Back up while it runs:
+Back up while it runs with Setup > Backup and restore > Download backup, or from the command line:
 
 ```
 docker exec family-holiday-planner node scripts/backup.mjs /data/planner-backup.db
