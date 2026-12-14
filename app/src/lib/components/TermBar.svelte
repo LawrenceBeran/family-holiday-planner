@@ -124,7 +124,7 @@
 	}
 
 	const handles = $derived(
-		draft ? (['start', 'halfStart', 'halfEnd', 'end'] as TermHandle[]).filter((h) => draft[h]).map((h) => ({ h, date: draft[h]!, edge: h === 'start' || h === 'halfEnd' ? 'left' : 'right' })) : []
+		draft ? (['start', 'halfStart', 'halfEnd', 'end'] as TermHandle[]).filter((h) => draft[h]).map((h) => ({ h, date: draft[h]!, edge: h === 'start' || h === 'halfStart' ? 'left' : 'right' })) : []
 	);
 	const months = $derived(MONTHS.map((m, i) => ({ m, at: pct(`${i < 4 ? year : year + 1}-${String(((i + 8) % 12) + 1).padStart(2, '0')}-01`) })));
 </script>
@@ -158,7 +158,7 @@
 			{#each handles as hd (hd.h)}
 				<span
 					class="handle {hd.edge}"
-					class:half={hd.h === 'halfStart' || hd.h === 'halfEnd'}
+					class:half-handle={hd.h === 'halfStart' || hd.h === 'halfEnd'}
 					style:left={`${hd.edge === 'left' ? pct(hd.date) : pct(hd.date) + width(hd.date, hd.date)}%`}
 					role="slider"
 					tabindex="0"
@@ -209,7 +209,7 @@
 	.draft { position: absolute; top: 0.2rem; bottom: 0.2rem; background: var(--accent, #2a6f6b); opacity: 0.85; border-radius: 3px; pointer-events: none; }
 	.draft-half { position: absolute; top: 0.2rem; bottom: 0.2rem; background: #f6f8f8; opacity: 0.95; pointer-events: none; }
 	.handle { position: absolute; top: -0.15rem; bottom: -0.15rem; width: 10px; margin-left: -5px; background: #fff; border: 2px solid var(--accent, #2a6f6b); border-radius: 3px; cursor: ew-resize; touch-action: none; }
-	.handle.half { border-style: dashed; }
+	.handle.half-handle { border-style: dashed; }
 	.handle:focus-visible { outline: 3px solid #e0a526; outline-offset: 1px; }
 	.labels { position: relative; height: 1rem; font-size: 0.7rem; color: var(--muted); }
 	.labels span { position: absolute; padding-left: 2px; }
